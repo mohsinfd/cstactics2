@@ -10,8 +10,9 @@ sim itself has no Unity dependency.
 ## Current Slice
 
 - Scenario: `banana_execute_3v3`
-- Core loop: smoke, swing, contact freeze, reaction shot, trade, flash, plant, debrief
-- Local visual slice: authored Banana/B-site board with unit miniatures, select-and-commit action previews, event playback, contact lane, and debrief
+- Core loop: queue a small execute, run timing, contact freeze, reaction shot, trade, flash, plant, debrief
+- Local visual slice: authored Banana/B-site board image with unit miniatures, Plan Queue, select-and-commit action previews, event playback, premium contact beat, contact lane, and debrief
+- Playtest log: open the browser console and run `window.__TACTICA2_GET_PLAYTEST_LOG__()`
 - Status and next milestones: [MILESTONES.md](MILESTONES.md)
 - Projects:
   - `game/Sim`: pure C# tactical sim and scenario loader

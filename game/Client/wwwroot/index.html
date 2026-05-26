@@ -23,23 +23,7 @@
       <div class="boardWrap">
         <div id="board" class="board" aria-label="Banana Execute tactical board">
           <div class="boardSurface">
-            <div class="mapShape lane bananaLane"></div>
-            <div class="mapShape lane entryLane"></div>
-            <div class="mapShape room bSiteRoom"></div>
-            <div class="mapShape room ctLane"></div>
-            <div class="mapShape wall bananaWallTop"></div>
-            <div class="mapShape wall bananaWallBottom"></div>
-            <div class="mapShape wall siteBackWall"></div>
-            <div class="mapShape wall coffinsWall"></div>
-            <div class="mapShape cover logsCover"><span>Logs</span></div>
-            <div class="mapShape cover carCover"><span>Car</span></div>
-            <div class="mapShape cover siteBoxes"><span>Site Boxes</span></div>
-            <div class="mapShape cover orangesCover"><span>Oranges</span></div>
-            <div class="mapShape cover coffinsCover"><span>Coffins</span></div>
-            <div class="mapShape plantMark"><span>B</span></div>
-            <div class="callout calloutBanana">Banana</div>
-            <div class="callout calloutSite">B Site</div>
-            <div class="callout calloutCt">CT</div>
+            <img class="boardArt" src="/banana-board.svg" alt="">
           </div>
           <div id="boardOverlay" class="boardOverlay"></div>
           <div id="beatOverlay" class="beatOverlay"></div>
@@ -60,7 +44,7 @@
         </section>
 
         <section class="panelSection">
-          <p class="panelLabel">Events</p>
+          <p class="panelLabel">Key Beats</p>
           <div id="eventList" class="eventList"></div>
         </section>
       </aside>
@@ -70,11 +54,20 @@
       <div class="deckHeader">
         <span id="bombState">Bomb not planted</span>
         <div class="deckControls">
+          <button id="runExecuteBtn" class="commitButton executeButton" type="button">Run Execute</button>
           <button id="commitBtn" class="commitButton" type="button">Commit Call</button>
           <button id="recommendedBtn" class="ghostButton" type="button">Recommended Plan</button>
+          <button id="clearPlanBtn" class="ghostButton" type="button">Clear Plan</button>
           <button id="retryBtn" class="ghostButton" type="button">Retry</button>
         </div>
       </div>
+      <section class="planQueue" aria-label="Plan Queue">
+        <div class="planQueueHeader">
+          <strong>Plan Queue</strong>
+          <span id="queueStatus">No plan queued</span>
+        </div>
+        <ol id="planQueueList" class="planQueueList"></ol>
+      </section>
       <div id="actions" class="actions"></div>
     </footer>
 
@@ -86,6 +79,7 @@
         <div class="introActions">
           <button id="startBtn" type="button">Start</button>
           <button id="introRecommendedBtn" type="button">Recommended Plan</button>
+          <button id="introRetryBtn" type="button">Retry</button>
         </div>
       </div>
     </section>

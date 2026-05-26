@@ -2,7 +2,7 @@
 
 ## Current Status
 
-The repo is at **Milestone 2: Banana Execute Visual Prototype**.
+The repo is at **Milestone 3: First Human Playtest Prep**.
 
 What is done:
 
@@ -16,7 +16,9 @@ What is done:
 - The current replay proves the core product beat:
   `smoke -> swing -> contact -> reaction kill -> trade available -> flash -> trade -> plant -> round end`.
 - The current play loop exposes legal scenario-specific actions, Planning/Executing/ContactDecision/Debrief phases, recommended-action selection, and a readable debrief.
-- The browser prototype shows an authored Banana/B-site board, unit miniatures, select-and-commit actions, consequence previews, event playback, contact lane freeze, current-beat callout, contact panel, event feed, and debrief.
+- The browser prototype shows an authored Banana/B-site board image, unit miniatures, select-and-commit actions, a small Plan Queue, Run Execute playback, consequence previews, event playback, contact lane freeze, premium CONTACT beat, contact panel, key-beat feed, and debrief.
+- Recommended Plan now queues: `Smoke CT -> Swing Banana -> Flash Oranges -> Trade Coffins -> Plant Path -> Plant B`.
+- Playtest logging is exposed through `window.__TACTICA2_GET_PLAYTEST_LOG__()` and mirrors to browser local storage under `tactica2.playtestLog`.
 
 How to see it today:
 
@@ -27,7 +29,7 @@ dotnet run --project game/Tools -- play game/Scenarios/banana_execute_3v3.yaml
 dotnet run --project game/Client --urls http://localhost:5177
 ```
 
-This is now locally inspectable on this machine at `http://localhost:5177`. It is still not yet good enough for a real playtest; it needs stronger animation/audio, better map art, and more meaningful failure branches.
+This is now locally inspectable on this machine at `http://localhost:5177`. It is close to a first controlled friend test, but still needs stronger animation/audio polish and more meaningful failure branches before judging the final game feel.
 
 ## Milestone 1: Console Playtest Loop
 
@@ -50,7 +52,7 @@ Exit criteria:
 
 Goal: make the first visible board that feels like a tactical scenario, not a debug sim.
 
-Status: **Improved, not playtest-ready**
+Status: **Done for this prototype pass**
 
 - Fixed board view for Banana Execute.
 - Simple unit markers for T and CT.
@@ -70,12 +72,12 @@ Goal: put **Banana Execute 0.1** in front of friends.
 
 Required:
 
-- Start screen: `BANANA EXECUTE`.
-- Buttons: `Start`, `Recommended Plan`, `Retry`.
-- Playable loop: plan, run timing, freeze on contact, trade/plant/fail, debrief.
-- No debug controls visible by default.
-- At least one clean local build path: Unity desktop, Unity WebGL, or browser prototype.
-- A short playtest log format for recording confusion, failures, and retries.
+- Start screen: `BANANA EXECUTE`. **Done**
+- Buttons: `Start`, `Recommended Plan`, `Retry`. **Done**
+- Playable loop: plan, run timing, freeze on contact, trade/plant/fail, debrief. **Done**
+- No debug controls visible by default. **Mostly done**
+- At least one clean local build path: Unity desktop, Unity WebGL, or browser prototype. **Browser prototype done**
+- A short playtest log format for recording confusion, failures, and retries. **Done**
 
 Exit criteria:
 
@@ -90,7 +92,7 @@ Fastest practical route from the current repo:
 
 - **Now** for local inspection and iteration.
 - **Not yet** for a meaningful human playtest.
-- **1-3 days** to make a shareable browser playtest build if we stay with the ASP.NET browser prototype.
+- **Next** to make the browser playtest shareable beyond localhost.
 - **2-3 weeks** for a more polished Banana Execute 0.1 if we add stronger animations, audio, and playtest logging.
 
 The biggest schedule decision is the client:

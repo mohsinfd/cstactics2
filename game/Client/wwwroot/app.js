@@ -11,11 +11,16 @@ const elements = {
   contactCopy: document.querySelector("#contactCopy"),
   contactPanel: document.querySelector(".contactPanel"),
   contactChoices: document.querySelector("#contactChoices"),
+  runExecuteBtn: document.querySelector("#runExecuteBtn"),
   commitBtn: document.querySelector("#commitBtn"),
   recommendedBtn: document.querySelector("#recommendedBtn"),
+  clearPlanBtn: document.querySelector("#clearPlanBtn"),
   retryBtn: document.querySelector("#retryBtn"),
+  planQueueList: document.querySelector("#planQueueList"),
+  queueStatus: document.querySelector("#queueStatus"),
   startBtn: document.querySelector("#startBtn"),
   introRecommendedBtn: document.querySelector("#introRecommendedBtn"),
+  introRetryBtn: document.querySelector("#introRetryBtn"),
   intro: document.querySelector("#intro"),
   debrief: document.querySelector("#debrief"),
   debriefTitle: document.querySelector("#debriefTitle"),
@@ -64,15 +69,28 @@ let selectedAction = null;
 let visualUnits = [];
 let visualPhase = null;
 let isPlaying = false;
+let isAutoExecuting = false;
 let beatOverride = null;
 let highlightedUnits = new Set();
+let planQueue = [];
+let activePlanIndex = -1;
+let audioContext = null;
+const PLAYTEST_LOG_KEY = "tactica2.playtestLog";
+window.__TACTICA2_PLAYTEST_LOG__ = [];
+const playtestLog = window.__TACTICA2_PLAYTEST_LOG__;
+
+window.__TACTICA2_GET_PLAYTEST_LOG__ = () => playtestLog.map(item => ({ ...item }));
+try {
+  window.localStorage.setItem(PLAYTEST_LOG_KEY, "[]");
+} catch {
+}
 
 async function init() {
   scenario = await api("/api/scenario");
   render();
 }
 
-async function startSession(applyRecommended = false) {
+async function startSession(queuePlan = false) {
   state = await api("/api/session", { method: "POST" });
   lastEvents = [];
   previewAction = null;
@@ -80,17 +98,22 @@ async function startSession(applyRecommended = false) {
   visualUnits = cloneUnits(state.units);
   visualPhase = null;
   isPlaying = false;
+  isAutoExecuting = false;
   beatOverride = null;
   highlightedUnits = new Set();
+  planQueue = [];
+  activePlanIndex = -1;
   elements.intro.hidden = true;
-  if (applyRecommended) {
-    await applyRecommendedAction();
+  logPlaytest("scenario_started", { scenario: scenario.scenario });
+  if (queuePlan) {
+    await queueRecommendedPlan("intro");
     return;
   }
   render();
 }
 
 async function retry() {
+  logPlaytest("retry_clicked", { phase: state?.phase ?? "Intro" });
   if (!state?.sessionId) {
     await startSession(false);
     return;
@@ -103,18 +126,24 @@ async function retry() {
   visualUnits = cloneUnits(state.units);
   visualPhase = null;
   isPlaying = false;
+  isAutoExecuting = false;
   beatOverride = null;
   highlightedUnits = new Set();
+  planQueue = [];
+  activePlanIndex = -1;
   elements.debrief.hidden = true;
   elements.intro.hidden = true;
+  logPlaytest("scenario_started", { scenario: scenario.scenario, retry: true });
   render();
 }
 
-async function applyAction(key) {
+async function applyAction(key, source = "manual") {
   if (isPlaying || !state) {
     return;
   }
 
+  const action = state.actions.find(item => item.key === key);
+  logCommittedAction(action, source);
   const beforeUnits = cloneUnits(currentUnits());
   const nextState = await api(`/api/session/${state.sessionId}/action`, {
     method: "POST",
@@ -124,8 +153,8 @@ async function applyAction(key) {
   await playTurn(beforeUnits, nextState);
 }
 
-async function applyRecommendedAction() {
-  if (isPlaying) {
+async function queueRecommendedPlan(source = "hud") {
+  if (isPlaying || isAutoExecuting) {
     return;
   }
 
@@ -133,9 +162,68 @@ async function applyRecommendedAction() {
     await startSession(false);
   }
 
-  const beforeUnits = cloneUnits(currentUnits());
-  const nextState = await api(`/api/session/${state.sessionId}/recommended`, { method: "POST" });
-  await playTurn(beforeUnits, nextState);
+  planQueue = recommendedPlanSteps();
+  activePlanIndex = -1;
+  previewAction = null;
+  selectedAction = null;
+  logPlaytest("recommended_plan_clicked", { source, steps: planQueue.map(step => step.label) });
+  render();
+}
+
+async function runExecute() {
+  if (isPlaying || isAutoExecuting || !state || state.phase === "Debrief") {
+    return;
+  }
+
+  if (planQueue.length === 0) {
+    await queueRecommendedPlan("run_execute");
+  }
+
+  isAutoExecuting = true;
+  selectedAction = null;
+  previewAction = null;
+
+  for (let index = 0; index < planQueue.length; index += 1) {
+    if (state.phase === "Debrief") {
+      break;
+    }
+
+    const step = planQueue[index];
+    if (step.status === "done") {
+      continue;
+    }
+
+    activePlanIndex = index;
+    step.status = "running";
+    render();
+
+    const action = findQueuedAction(step);
+    if (!action) {
+      step.status = "blocked";
+      logPlaytest("plan_step_blocked", { label: step.label, phase: state.phase });
+      break;
+    }
+
+    await applyAction(action.key, "plan_queue");
+    step.status = "done";
+    render();
+  }
+
+  activePlanIndex = -1;
+  isAutoExecuting = false;
+  render();
+}
+
+function clearPlanQueue() {
+  if (isPlaying || isAutoExecuting) {
+    return;
+  }
+
+  planQueue = [];
+  activePlanIndex = -1;
+  selectedAction = null;
+  previewAction = null;
+  render();
 }
 
 async function api(url, options) {
@@ -155,6 +243,7 @@ function render() {
   renderBoard();
   renderBeatOverlay();
   renderHud();
+  renderPlanQueue();
   renderActions();
   renderDebrief();
 }
@@ -244,16 +333,19 @@ function renderBeatOverlay() {
   if (!beat) {
     elements.beatOverlay.hidden = true;
     elements.beatOverlay.innerHTML = "";
+    elements.beatOverlay.classList.remove("premiumContact");
     return;
   }
 
   elements.beatOverlay.hidden = false;
-  elements.beatOverlay.innerHTML = `<strong>${beat.title}</strong><span>${beat.copy}</span>`;
+  elements.beatOverlay.classList.toggle("premiumContact", Boolean(beat.contact));
+  elements.beatOverlay.innerHTML = `<strong>${beat.title}</strong><span>${beat.copy}</span>${beat.cta ? `<em class="beatCta">${beat.cta}</em>` : ""}`;
 }
 
 function renderUnits(units, contact) {
   const existing = elements.board.querySelectorAll(".unit");
   existing.forEach(item => item.remove());
+  const roles = contactRoles(contact);
 
   const byPosition = new Map();
   for (const unit of units) {
@@ -268,7 +360,10 @@ function renderUnits(units, contact) {
     const figure = document.createElement("div");
     const involved = contact && (contact.actor === unit.id || contact.target === unit.id);
     const highlighted = highlightedUnits.has(unit.id);
-    figure.className = `unit ${unit.team} ${unit.alive ? "" : "down"} ${involved ? "involved" : ""} ${highlighted ? "highlighted" : ""}`;
+    const shooter = roles.shooter === unit.id;
+    const victim = roles.victim === unit.id;
+    const trader = roles.trader === unit.id;
+    figure.className = `unit ${unit.team} ${unit.alive ? "" : "down"} ${involved ? "involved" : ""} ${highlighted ? "highlighted" : ""} ${shooter ? "contactShooter" : ""} ${victim ? "contactVictim" : ""} ${trader ? "contactTrader" : ""}`;
     place(figure, { x: base.x + offset.x, y: base.y + offset.y });
 
     const body = document.createElement("div");
@@ -317,9 +412,11 @@ function renderContactPanel() {
   elements.contactChoices.innerHTML = "";
   if (state?.phase === "ContactDecision") {
     for (const action of legalContactActions) {
-      const item = document.createElement("div");
+      const item = document.createElement("button");
       item.className = "choicePill";
+      item.type = "button";
       item.textContent = action.label;
+      item.addEventListener("click", () => selectAction(action));
       elements.contactChoices.appendChild(item);
     }
   }
@@ -344,11 +441,27 @@ function renderEventList() {
   }
 }
 
+function renderPlanQueue() {
+  elements.planQueueList.innerHTML = "";
+  elements.queueStatus.textContent = queueStatusText();
+
+  for (let index = 0; index < planQueue.length; index += 1) {
+    const step = planQueue[index];
+    const item = document.createElement("li");
+    const status = index === activePlanIndex && step.status === "queued" ? "running" : step.status;
+    item.className = `queueStep ${status}`;
+    item.innerHTML = `<strong>${step.label}</strong><span>${queueStepStatus(step, index)}</span>`;
+    elements.planQueueList.appendChild(item);
+  }
+}
+
 function renderActions() {
   elements.actions.innerHTML = "";
-  elements.commitBtn.disabled = isPlaying || !selectedAction || !state || state.phase === "Debrief";
-  elements.recommendedBtn.disabled = isPlaying || !state || state.phase === "Debrief";
-  elements.retryBtn.disabled = isPlaying || !state;
+  elements.runExecuteBtn.disabled = isPlaying || isAutoExecuting || !state || state.phase === "Debrief" || planQueue.length === 0;
+  elements.commitBtn.disabled = isPlaying || isAutoExecuting || !selectedAction || !state || state.phase === "Debrief";
+  elements.recommendedBtn.disabled = isPlaying || isAutoExecuting || !state || state.phase === "Debrief";
+  elements.clearPlanBtn.disabled = isPlaying || isAutoExecuting || planQueue.length === 0;
+  elements.retryBtn.disabled = isPlaying || isAutoExecuting || !state;
 
   if (!state) {
     return;
@@ -372,6 +485,7 @@ function renderActions() {
     const selected = selectedAction?.key === action.key;
     button.className = `actionButton ${actionClass(action.action)} ${selected ? "selected" : ""}`;
     button.type = "button";
+    button.disabled = isAutoExecuting;
     button.innerHTML = `${action.label}<small>${shortUnitLabel(action.unit)} -> ${labelTarget(action.target)}</small><span>${ACTION_OUTCOMES[action.label] ?? ACTION_HINTS[action.action] ?? "Commit the call."}</span>`;
     button.addEventListener("mouseenter", () => setPreview(action));
     button.addEventListener("mouseleave", clearPreview);
@@ -413,6 +527,7 @@ async function playTurn(beforeUnits, nextState) {
 
   for (const event of events) {
     applyVisualEvent(event);
+    trackSimEvent(event);
     lastEvents = [...lastEvents, event].slice(-6);
     beatOverride = beatForEvent(event);
     visualPhase = event.kind === "PhaseChanged" ? event.target : visualPhase;
@@ -451,6 +566,95 @@ function applyVisualEvent(event) {
   }
 }
 
+function trackSimEvent(event) {
+  if (event.kind === "ContactTriggered") {
+    logPlaytest("contact_triggered", {
+      actor: event.actor,
+      target: event.target,
+      node: event.node
+    });
+    playContactSound();
+  }
+
+  if (event.kind === "RoundEnded") {
+    logPlaytest("round_ended", {
+      winner: event.target,
+      bombPlanted: state?.bombPlanted ?? false
+    });
+  }
+}
+
+function logCommittedAction(action, source) {
+  if (!action) {
+    return;
+  }
+
+  logPlaytest("action_committed", {
+    source,
+    label: action.label,
+    unit: action.unit,
+    action: action.action,
+    target: action.target,
+    phase: state?.phase
+  });
+
+  if (action.action === "trade" || action.action === "shoot") {
+    logPlaytest("trade_taken", {
+      label: action.label,
+      unit: action.unit,
+      target: action.target
+    });
+  }
+
+  if (action.action === "plant") {
+    logPlaytest("plant_attempted", {
+      label: action.label,
+      unit: action.unit,
+      target: action.target
+    });
+  }
+}
+
+function logPlaytest(name, details = {}) {
+  playtestLog.push({
+    name,
+    at: new Date().toISOString(),
+    sessionId: state?.sessionId ?? null,
+    ...details
+  });
+
+  document.documentElement.dataset.playtestLogCount = String(playtestLog.length);
+  try {
+    window.localStorage.setItem(PLAYTEST_LOG_KEY, JSON.stringify(playtestLog));
+  } catch {
+  }
+}
+
+function playContactSound() {
+  try {
+    const AudioType = window.AudioContext || window.webkitAudioContext;
+    if (!AudioType) {
+      return;
+    }
+
+    audioContext ??= new AudioType();
+    const now = audioContext.currentTime;
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.type = "square";
+    oscillator.frequency.setValueAtTime(180, now);
+    oscillator.frequency.exponentialRampToValueAtTime(90, now + 0.09);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 0.13);
+  } catch {
+  }
+}
+
 function updateVisualUnit(id, update) {
   visualUnits = visualUnits.map(unit => {
     if (unit.id !== id) {
@@ -468,6 +672,24 @@ function beatForEvent(event) {
     return {
       title: phaseLabel(event.target),
       copy: event.message
+    };
+  }
+
+  if (event.kind === "ContactTriggered" || event.kind === "ReactionShotFired") {
+    return {
+      title: "CONTACT",
+      copy: eventText(event),
+      cta: "Trade Window",
+      contact: true
+    };
+  }
+
+  if (event.kind === "TradeAvailable") {
+    return {
+      title: "TRADE WINDOW",
+      copy: eventText(event),
+      cta: "Trade Shot",
+      contact: true
     };
   }
 
@@ -509,7 +731,7 @@ function cloneUnits(units) {
 }
 
 function suggestedPreviewAction() {
-  if (isPlaying || !state || previewAction || selectedAction || state.phase === "Debrief") {
+  if (isPlaying || isAutoExecuting || !state || previewAction || selectedAction || state.phase === "Debrief") {
     return null;
   }
 
@@ -518,6 +740,70 @@ function suggestedPreviewAction() {
   }
 
   return state.actions[0] ?? null;
+}
+
+function recommendedPlanSteps() {
+  const steps = (scenario?.recommendedPlan ?? []).map(order => ({
+    label: order.label || order.action,
+    unit: order.unit,
+    action: order.action,
+    target: order.target,
+    status: "queued"
+  }));
+
+  if (steps.length > 0) {
+    return steps;
+  }
+
+  return ["Smoke CT", "Swing Banana", "Flash Oranges", "Trade Coffins", "Plant Path", "Plant B"]
+    .map(label => ({ label, status: "queued" }));
+}
+
+function findQueuedAction(step) {
+  const actions = state?.actions ?? [];
+  const byLabel = actions.find(action => sameText(action.label, step.label));
+  if (byLabel) {
+    return byLabel;
+  }
+
+  return actions.find(action =>
+    sameText(action.unit, step.unit)
+    && sameText(action.action, step.action)
+    && sameText(action.target, step.target));
+}
+
+function queueStatusText() {
+  if (planQueue.length === 0) {
+    return "No plan queued";
+  }
+
+  const done = planQueue.filter(step => step.status === "done").length;
+  const blocked = planQueue.some(step => step.status === "blocked");
+  if (blocked) {
+    return `${done}/${planQueue.length} resolved`;
+  }
+
+  if (isAutoExecuting) {
+    return `${done}/${planQueue.length} running`;
+  }
+
+  return `${done}/${planQueue.length} ready`;
+}
+
+function queueStepStatus(step, index) {
+  if (step.status === "done") {
+    return "resolved";
+  }
+
+  if (step.status === "blocked") {
+    return "blocked";
+  }
+
+  if (index === activePlanIndex || step.status === "running") {
+    return "running";
+  }
+
+  return "queued";
 }
 
 function currentBeat() {
@@ -544,8 +830,10 @@ function currentBeat() {
   if (state.phase === "ContactDecision") {
     const trade = state.actions.find(action => action.action === "trade" || action.action === "shoot");
     return {
-      title: "Contact break",
-      copy: trade && important ? `${eventText(important)} ${trade.label} is available.` : "Choose whether to trade, use utility, plant, or fall back."
+      title: "CONTACT",
+      copy: trade && important ? `${eventText(important)} ${trade.label} is available.` : "Choose whether to trade, use utility, plant, or fall back.",
+      cta: trade?.label ?? "Resolve Contact",
+      contact: true
     };
   }
 
@@ -590,7 +878,7 @@ function beatTitle(kind) {
 }
 
 function setPreview(action) {
-  if (isPlaying) {
+  if (isPlaying || isAutoExecuting) {
     return;
   }
 
@@ -604,7 +892,7 @@ function clearPreview() {
 }
 
 function selectAction(action) {
-  if (isPlaying) {
+  if (isPlaying || isAutoExecuting) {
     return;
   }
 
@@ -629,6 +917,30 @@ function currentUnits() {
 
 function currentContactEvent() {
   return [...lastEvents].reverse().find(event => event.kind === "TradeAvailable" || event.kind === "ContactTriggered");
+}
+
+function contactRoles(event) {
+  if (!event) {
+    return {};
+  }
+
+  if (event.kind === "ContactTriggered") {
+    return { shooter: event.target, victim: event.actor };
+  }
+
+  if (event.kind === "TradeAvailable") {
+    return { shooter: event.target, trader: event.actor };
+  }
+
+  if (event.kind === "ReactionShotFired" || event.kind === "TradeShotFired" || event.kind === "ShotHit") {
+    return { shooter: event.actor, victim: event.target };
+  }
+
+  if (event.kind === "UnitDowned") {
+    return { victim: event.actor };
+  }
+
+  return {};
 }
 
 function isImpactEvent(event) {
@@ -763,6 +1075,10 @@ function labelTarget(id) {
   return labelNode(id);
 }
 
+function sameText(left, right) {
+  return String(left ?? "").toLowerCase() === String(right ?? "").toLowerCase();
+}
+
 function eventText(event) {
   switch (event.kind) {
     case "SmokeBlooms":
@@ -833,12 +1149,15 @@ function circle(point, radius, className) {
 
 elements.startBtn.addEventListener("click", () => startSession(false));
 elements.introRecommendedBtn.addEventListener("click", () => startSession(true));
+elements.introRetryBtn.addEventListener("click", retry);
 elements.commitBtn.addEventListener("click", () => {
   if (selectedAction) {
     applyAction(selectedAction.key);
   }
 });
-elements.recommendedBtn.addEventListener("click", applyRecommendedAction);
+elements.runExecuteBtn.addEventListener("click", runExecute);
+elements.recommendedBtn.addEventListener("click", () => queueRecommendedPlan("hud"));
+elements.clearPlanBtn.addEventListener("click", clearPlanQueue);
 elements.retryBtn.addEventListener("click", retry);
 elements.debriefRetryBtn.addEventListener("click", retry);
 

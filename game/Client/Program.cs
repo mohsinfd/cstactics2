@@ -23,7 +23,9 @@ app.MapGet("/api/scenario", () => Results.Ok(new
     scenario.Map,
     scenario.Objective,
     scenario.Board,
-    scenario.Units
+    scenario.Units,
+    scenario.Script.RecommendedPlan,
+    scenario.Script.ActionDeck
 }));
 
 app.MapPost("/api/session", () =>
