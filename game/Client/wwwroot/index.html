@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Banana Execute</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <p class="kicker">Scenario 01</p>
+        <h1>BANANA EXECUTE</h1>
+      </div>
+      <div class="objective">
+        <span id="phasePill">Planning</span>
+        <strong>Break the B hold. Trade first contact. Plant the bomb.</strong>
+      </div>
+    </header>
+
+    <section class="mission">
+      <div class="boardWrap">
+        <div id="board" class="board" aria-label="Banana Execute tactical board">
+          <div class="boardSurface">
+            <div class="mapShape lane bananaLane"></div>
+            <div class="mapShape lane entryLane"></div>
+            <div class="mapShape room bSiteRoom"></div>
+            <div class="mapShape room ctLane"></div>
+            <div class="mapShape wall bananaWallTop"></div>
+            <div class="mapShape wall bananaWallBottom"></div>
+            <div class="mapShape wall siteBackWall"></div>
+            <div class="mapShape wall coffinsWall"></div>
+            <div class="mapShape cover logsCover"><span>Logs</span></div>
+            <div class="mapShape cover carCover"><span>Car</span></div>
+            <div class="mapShape cover siteBoxes"><span>Site Boxes</span></div>
+            <div class="mapShape cover orangesCover"><span>Oranges</span></div>
+            <div class="mapShape cover coffinsCover"><span>Coffins</span></div>
+            <div class="mapShape plantMark"><span>B</span></div>
+            <div class="callout calloutBanana">Banana</div>
+            <div class="callout calloutSite">B Site</div>
+            <div class="callout calloutCt">CT</div>
+          </div>
+          <div id="boardOverlay" class="boardOverlay"></div>
+          <div id="beatOverlay" class="beatOverlay"></div>
+        </div>
+      </div>
+
+      <aside class="sidePanel">
+        <section class="panelSection contactPanel">
+          <p class="panelLabel">Contact</p>
+          <h2 id="contactTitle">No contact</h2>
+          <p id="contactCopy">Run the timing and watch the held lanes.</p>
+          <div id="contactChoices" class="contactChoices"></div>
+        </section>
+
+        <section class="panelSection">
+          <p class="panelLabel">Team</p>
+          <div id="unitList" class="unitList"></div>
+        </section>
+
+        <section class="panelSection">
+          <p class="panelLabel">Events</p>
+          <div id="eventList" class="eventList"></div>
+        </section>
+      </aside>
+    </section>
+
+    <footer class="actionDeck">
+      <div class="deckHeader">
+        <span id="bombState">Bomb not planted</span>
+        <div class="deckControls">
+          <button id="commitBtn" class="commitButton" type="button">Commit Call</button>
+          <button id="recommendedBtn" class="ghostButton" type="button">Recommended Plan</button>
+          <button id="retryBtn" class="ghostButton" type="button">Retry</button>
+        </div>
+      </div>
+      <div id="actions" class="actions"></div>
+    </footer>
+
+    <section id="intro" class="intro">
+      <div class="introInner">
+        <p class="kicker">First playable slice</p>
+        <h2>BANANA EXECUTE</h2>
+        <p>Break the B hold. Trade first contact. Plant the bomb.</p>
+        <div class="introActions">
+          <button id="startBtn" type="button">Start</button>
+          <button id="introRecommendedBtn" type="button">Recommended Plan</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="debrief" class="debrief" hidden>
+      <div class="debriefInner">
+        <p class="kicker">Debrief</p>
+        <h2 id="debriefTitle">Execute complete</h2>
+        <ul id="debriefLines"></ul>
+        <button id="debriefRetryBtn" type="button">Retry</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

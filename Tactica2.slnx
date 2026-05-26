@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/game/" />
+  <Folder Name="/game/Client/">
+    <Project Path="game/Client/Tactica2.Client.csproj" />
+  </Folder>
+  <Folder Name="/game/Sim/">
+    <Project Path="game/Sim/Tactica2.Sim.csproj" />
+  </Folder>
+  <Folder Name="/game/Tests/">
+    <Project Path="game/Tests/Tactica2.Tests.csproj" />
+  </Folder>
+  <Folder Name="/game/Tools/">
+    <Project Path="game/Tools/Tactica2.Tools.csproj" />
+  </Folder>
+</Solution>

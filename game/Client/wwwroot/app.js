@@ -1,0 +1,848 @@
+const elements = {
+  board: document.querySelector("#board"),
+  boardOverlay: document.querySelector("#boardOverlay"),
+  beatOverlay: document.querySelector("#beatOverlay"),
+  phasePill: document.querySelector("#phasePill"),
+  unitList: document.querySelector("#unitList"),
+  eventList: document.querySelector("#eventList"),
+  actions: document.querySelector("#actions"),
+  bombState: document.querySelector("#bombState"),
+  contactTitle: document.querySelector("#contactTitle"),
+  contactCopy: document.querySelector("#contactCopy"),
+  contactPanel: document.querySelector(".contactPanel"),
+  contactChoices: document.querySelector("#contactChoices"),
+  commitBtn: document.querySelector("#commitBtn"),
+  recommendedBtn: document.querySelector("#recommendedBtn"),
+  retryBtn: document.querySelector("#retryBtn"),
+  startBtn: document.querySelector("#startBtn"),
+  introRecommendedBtn: document.querySelector("#introRecommendedBtn"),
+  intro: document.querySelector("#intro"),
+  debrief: document.querySelector("#debrief"),
+  debriefTitle: document.querySelector("#debriefTitle"),
+  debriefLines: document.querySelector("#debriefLines"),
+  debriefRetryBtn: document.querySelector("#debriefRetryBtn")
+};
+
+const NODE_POINTS = {
+  banana_lower: { x: 13, y: 58 },
+  banana_logs: { x: 27, y: 57 },
+  banana_car: { x: 39, y: 52 },
+  banana_entry: { x: 51, y: 51 },
+  b_site: { x: 62, y: 55 },
+  coffins: { x: 66, y: 34 },
+  first_oranges: { x: 74, y: 56 },
+  ct_spawn: { x: 88, y: 49 },
+  ct_smoke: { x: 80, y: 48 }
+};
+
+const ACTION_HINTS = {
+  smoke: "Cuts the CT lane before the hit.",
+  flash: "Suppresses a holder on that position.",
+  move: "Commits timing through the shown path.",
+  fall_back: "Leaves the fight and gives up pressure.",
+  trade: "Takes the immediate fight after contact.",
+  shoot: "Clears the visible defender.",
+  plant: "Converts site control into the objective."
+};
+
+const ACTION_OUTCOMES = {
+  "Smoke CT": "Rotator sightline blocked",
+  "Swing Banana": "Likely contact: Anchor",
+  "Flash Oranges": "Site player loses reaction",
+  "Trade Coffins": "Answer first contact",
+  "Plant Path": "Cross into B site",
+  "Clear Oranges": "Remove site hold",
+  "Fall Back Car": "Give up plant pressure",
+  "Plant B": "Complete objective"
+};
+
+let scenario = null;
+let state = null;
+let lastEvents = [];
+let previewAction = null;
+let selectedAction = null;
+let visualUnits = [];
+let visualPhase = null;
+let isPlaying = false;
+let beatOverride = null;
+let highlightedUnits = new Set();
+
+async function init() {
+  scenario = await api("/api/scenario");
+  render();
+}
+
+async function startSession(applyRecommended = false) {
+  state = await api("/api/session", { method: "POST" });
+  lastEvents = [];
+  previewAction = null;
+  selectedAction = null;
+  visualUnits = cloneUnits(state.units);
+  visualPhase = null;
+  isPlaying = false;
+  beatOverride = null;
+  highlightedUnits = new Set();
+  elements.intro.hidden = true;
+  if (applyRecommended) {
+    await applyRecommendedAction();
+    return;
+  }
+  render();
+}
+
+async function retry() {
+  if (!state?.sessionId) {
+    await startSession(false);
+    return;
+  }
+
+  state = await api(`/api/session/${state.sessionId}/retry`, { method: "POST" });
+  lastEvents = [];
+  previewAction = null;
+  selectedAction = null;
+  visualUnits = cloneUnits(state.units);
+  visualPhase = null;
+  isPlaying = false;
+  beatOverride = null;
+  highlightedUnits = new Set();
+  elements.debrief.hidden = true;
+  elements.intro.hidden = true;
+  render();
+}
+
+async function applyAction(key) {
+  if (isPlaying || !state) {
+    return;
+  }
+
+  const beforeUnits = cloneUnits(currentUnits());
+  const nextState = await api(`/api/session/${state.sessionId}/action`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key })
+  });
+  await playTurn(beforeUnits, nextState);
+}
+
+async function applyRecommendedAction() {
+  if (isPlaying) {
+    return;
+  }
+
+  if (!state) {
+    await startSession(false);
+  }
+
+  const beforeUnits = cloneUnits(currentUnits());
+  const nextState = await api(`/api/session/${state.sessionId}/recommended`, { method: "POST" });
+  await playTurn(beforeUnits, nextState);
+}
+
+async function api(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || response.statusText);
+  }
+  return response.json();
+}
+
+function render() {
+  if (!scenario) {
+    return;
+  }
+
+  renderBoard();
+  renderBeatOverlay();
+  renderHud();
+  renderActions();
+  renderDebrief();
+}
+
+function renderBoard() {
+  const units = currentUnits();
+  const contact = currentContactEvent();
+
+  elements.board.classList.toggle("freeze", Boolean(contact) && state?.phase === "ContactDecision");
+  elements.board.classList.toggle("resolving", isPlaying);
+  elements.boardOverlay.innerHTML = "";
+
+  const overlay = svg("svg", "overlaySvg");
+  elements.boardOverlay.appendChild(overlay);
+
+  renderPreview(overlay, units);
+  renderContactLane(overlay, units, contact);
+  renderUnits(units, contact);
+}
+
+function renderPreview(overlay, units) {
+  const activePreview = previewAction ?? selectedAction ?? suggestedPreviewAction();
+  if (!activePreview || !state) {
+    return;
+  }
+
+  const actor = units.find(unit => unit.id === activePreview.unit);
+  const targetPoint = pointFor(activePreview.target);
+  const actorPoint = actor ? pointFor(actor.position) : null;
+  if (!targetPoint) {
+    return;
+  }
+
+  if (activePreview.action === "move" || activePreview.action === "fall_back") {
+    const path = actor ? findPath(actor.position, activePreview.target) : [];
+    const points = path.map(pointFor).filter(Boolean);
+    if (actorPoint && points.length > 0) {
+      overlay.appendChild(polyline([actorPoint, ...points], "pathLine"));
+    }
+    elements.boardOverlay.appendChild(marker("previewGhost", targetPoint));
+    return;
+  }
+
+  if (activePreview.action === "smoke" || activePreview.action === "flash") {
+    overlay.appendChild(circle(targetPoint, 7, "utilityRing"));
+    return;
+  }
+
+  if (activePreview.action === "trade" || activePreview.action === "shoot") {
+    const target = units.find(unit => unit.id === activePreview.target);
+    const defenderPoint = target ? pointFor(target.position) : targetPoint;
+    if (actorPoint && defenderPoint) {
+      overlay.appendChild(svgLine(actorPoint, defenderPoint, "laneLine"));
+      elements.boardOverlay.appendChild(marker("targetPulse", defenderPoint));
+    }
+    return;
+  }
+
+  if (activePreview.action === "plant") {
+    overlay.appendChild(circle(targetPoint, 7.5, "utilityRing"));
+  }
+}
+
+function renderContactLane(overlay, units, contact) {
+  if (!contact) {
+    return;
+  }
+
+  const actor = units.find(unit => unit.id === contact.actor);
+  const target = units.find(unit => unit.id === contact.target);
+  if (!actor || !target) {
+    return;
+  }
+
+  const actorPoint = pointFor(actor.position);
+  const targetPoint = pointFor(target.position);
+  if (!actorPoint || !targetPoint) {
+    return;
+  }
+
+  overlay.appendChild(svgLine(actorPoint, targetPoint, "laneLine"));
+  elements.boardOverlay.appendChild(marker("targetPulse", targetPoint));
+}
+
+function renderBeatOverlay() {
+  const beat = currentBeat();
+  if (!beat) {
+    elements.beatOverlay.hidden = true;
+    elements.beatOverlay.innerHTML = "";
+    return;
+  }
+
+  elements.beatOverlay.hidden = false;
+  elements.beatOverlay.innerHTML = `<strong>${beat.title}</strong><span>${beat.copy}</span>`;
+}
+
+function renderUnits(units, contact) {
+  const existing = elements.board.querySelectorAll(".unit");
+  existing.forEach(item => item.remove());
+
+  const byPosition = new Map();
+  for (const unit of units) {
+    const base = pointFor(unit.position);
+    if (!base) {
+      continue;
+    }
+
+    const count = byPosition.get(unit.position) ?? 0;
+    byPosition.set(unit.position, count + 1);
+    const offset = offsetFor(count);
+    const figure = document.createElement("div");
+    const involved = contact && (contact.actor === unit.id || contact.target === unit.id);
+    const highlighted = highlightedUnits.has(unit.id);
+    figure.className = `unit ${unit.team} ${unit.alive ? "" : "down"} ${involved ? "involved" : ""} ${highlighted ? "highlighted" : ""}`;
+    place(figure, { x: base.x + offset.x, y: base.y + offset.y });
+
+    const body = document.createElement("div");
+    body.className = "unitBody";
+    figure.appendChild(body);
+
+    const label = document.createElement("span");
+    label.className = "unitLabel";
+    label.textContent = shortUnitLabel(unit.id);
+    figure.appendChild(label);
+
+    elements.board.appendChild(figure);
+  }
+}
+
+function renderHud() {
+  const phase = visualPhase ?? state?.phase ?? "Planning";
+  elements.phasePill.textContent = phaseLabel(phase);
+  elements.phasePill.classList.toggle("contact", phase === "ContactDecision");
+  elements.phasePill.classList.toggle("debrief", phase === "Debrief");
+  elements.bombState.textContent = state?.bombPlanted ? `Bomb planted at ${labelNode(state.bombSite)}` : "Bomb not planted";
+
+  renderUnitList();
+  renderContactPanel();
+  renderEventList();
+}
+
+function renderUnitList() {
+  elements.unitList.innerHTML = "";
+  for (const unit of currentUnits().sort((a, b) => `${a.team}${a.id}`.localeCompare(`${b.team}${b.id}`))) {
+    const row = document.createElement("div");
+    row.className = "unitRow";
+    row.innerHTML = `<strong>${unit.team} ${shortUnitLabel(unit.id)}</strong><span>${labelNode(unit.position)} / AP ${unit.actionPoints} / ${unit.alive ? "up" : "down"}</span>`;
+    elements.unitList.appendChild(row);
+  }
+}
+
+function renderContactPanel() {
+  const contact = currentContactEvent();
+  const legalContactActions = (state?.actions ?? []).filter(action => ["trade", "shoot", "fall_back", "plant"].includes(action.action));
+
+  elements.contactPanel.classList.toggle("active", Boolean(contact) || state?.phase === "ContactDecision");
+  elements.contactTitle.textContent = contact ? `${shortUnitLabel(contact.actor)} / ${shortUnitLabel(contact.target)}` : "No contact";
+  elements.contactCopy.textContent = contact ? eventText(contact) : "Run the timing and watch the held lanes.";
+
+  elements.contactChoices.innerHTML = "";
+  if (state?.phase === "ContactDecision") {
+    for (const action of legalContactActions) {
+      const item = document.createElement("div");
+      item.className = "choicePill";
+      item.textContent = action.label;
+      elements.contactChoices.appendChild(item);
+    }
+  }
+}
+
+function renderEventList() {
+  elements.eventList.innerHTML = "";
+  const events = lastEvents.filter(event => event.kind !== "PhaseChanged").slice(-5);
+  if (events.length === 0) {
+    const row = document.createElement("div");
+    row.className = "eventRow";
+    row.textContent = "Ready.";
+    elements.eventList.appendChild(row);
+    return;
+  }
+
+  for (const event of events) {
+    const row = document.createElement("div");
+    row.className = `eventRow ${isImpactEvent(event) ? "impact" : ""}`;
+    row.textContent = eventText(event);
+    elements.eventList.appendChild(row);
+  }
+}
+
+function renderActions() {
+  elements.actions.innerHTML = "";
+  elements.commitBtn.disabled = isPlaying || !selectedAction || !state || state.phase === "Debrief";
+  elements.recommendedBtn.disabled = isPlaying || !state || state.phase === "Debrief";
+  elements.retryBtn.disabled = isPlaying || !state;
+
+  if (!state) {
+    return;
+  }
+
+  if (isPlaying) {
+    elements.commitBtn.disabled = true;
+    const status = document.createElement("div");
+    status.className = "resolvingStatus";
+    status.textContent = "Resolving timing...";
+    elements.actions.appendChild(status);
+    return;
+  }
+
+  if (state.phase === "Debrief") {
+    return;
+  }
+
+  for (const action of state.actions) {
+    const button = document.createElement("button");
+    const selected = selectedAction?.key === action.key;
+    button.className = `actionButton ${actionClass(action.action)} ${selected ? "selected" : ""}`;
+    button.type = "button";
+    button.innerHTML = `${action.label}<small>${shortUnitLabel(action.unit)} -> ${labelTarget(action.target)}</small><span>${ACTION_OUTCOMES[action.label] ?? ACTION_HINTS[action.action] ?? "Commit the call."}</span>`;
+    button.addEventListener("mouseenter", () => setPreview(action));
+    button.addEventListener("mouseleave", clearPreview);
+    button.addEventListener("focus", () => setPreview(action));
+    button.addEventListener("blur", clearPreview);
+    button.addEventListener("click", () => selectAction(action));
+    elements.actions.appendChild(button);
+  }
+}
+
+function renderDebrief() {
+  if (isPlaying || !state?.debrief) {
+    elements.debrief.hidden = true;
+    return;
+  }
+
+  elements.debrief.hidden = false;
+  elements.debriefTitle.textContent = state.debrief.won ? "Execute complete" : "Execute failed";
+  elements.debriefLines.innerHTML = "";
+  for (const line of state.debrief.lines) {
+    const item = document.createElement("li");
+    item.textContent = line;
+    elements.debriefLines.appendChild(item);
+  }
+}
+
+async function playTurn(beforeUnits, nextState) {
+  const events = nextState.recentEvents ?? [];
+  state = nextState;
+  lastEvents = [];
+  previewAction = null;
+  selectedAction = null;
+  visualUnits = cloneUnits(beforeUnits);
+  visualPhase = "Executing";
+  isPlaying = true;
+  beatOverride = { title: "Timing running", copy: "Executing the call." };
+  highlightedUnits = new Set();
+  render();
+
+  for (const event of events) {
+    applyVisualEvent(event);
+    lastEvents = [...lastEvents, event].slice(-6);
+    beatOverride = beatForEvent(event);
+    visualPhase = event.kind === "PhaseChanged" ? event.target : visualPhase;
+    render();
+    await delay(eventDelay(event));
+  }
+
+  visualUnits = cloneUnits(nextState.units);
+  visualPhase = null;
+  beatOverride = null;
+  highlightedUnits = new Set();
+  lastEvents = events;
+  isPlaying = false;
+  render();
+}
+
+function applyVisualEvent(event) {
+  highlightedUnits = new Set([event.actor, event.target].filter(Boolean));
+
+  if (event.kind === "TileReached") {
+    updateVisualUnit(event.actor, unit => {
+      unit.position = event.node;
+    });
+  }
+
+  if (event.kind === "UnitDowned") {
+    updateVisualUnit(event.actor, unit => {
+      unit.alive = false;
+    });
+  }
+
+  if (event.kind === "BombPlanted") {
+    updateVisualUnit(event.actor, unit => {
+      unit.position = event.target;
+    });
+  }
+}
+
+function updateVisualUnit(id, update) {
+  visualUnits = visualUnits.map(unit => {
+    if (unit.id !== id) {
+      return unit;
+    }
+
+    const next = { ...unit };
+    update(next);
+    return next;
+  });
+}
+
+function beatForEvent(event) {
+  if (event.kind === "PhaseChanged") {
+    return {
+      title: phaseLabel(event.target),
+      copy: event.message
+    };
+  }
+
+  return {
+    title: beatTitle(event.kind),
+    copy: eventText(event)
+  };
+}
+
+function eventDelay(event) {
+  switch (event.kind) {
+    case "PhaseChanged":
+      return 180;
+    case "TileReached":
+      return 260;
+    case "ContactTriggered":
+    case "TradeAvailable":
+      return 650;
+    case "ReactionShotFired":
+    case "TradeShotFired":
+      return 420;
+    case "ShotHit":
+    case "UnitDowned":
+      return 520;
+    case "BombPlanted":
+    case "RoundEnded":
+      return 650;
+    default:
+      return 360;
+  }
+}
+
+function delay(ms) {
+  return new Promise(resolve => window.setTimeout(resolve, ms));
+}
+
+function cloneUnits(units) {
+  return (units ?? []).map(unit => ({ ...unit }));
+}
+
+function suggestedPreviewAction() {
+  if (isPlaying || !state || previewAction || selectedAction || state.phase === "Debrief") {
+    return null;
+  }
+
+  if (state.phase === "ContactDecision") {
+    return state.actions.find(action => ["trade", "shoot", "plant"].includes(action.action)) ?? state.actions[0] ?? null;
+  }
+
+  return state.actions[0] ?? null;
+}
+
+function currentBeat() {
+  if (beatOverride) {
+    return beatOverride;
+  }
+
+  const inspectedAction = previewAction ?? selectedAction;
+  if (inspectedAction) {
+    return {
+      title: inspectedAction.label,
+      copy: `${ACTION_HINTS[inspectedAction.action] ?? "Commit the call."} ${ACTION_OUTCOMES[inspectedAction.label] ?? ""}`.trim()
+    };
+  }
+
+  if (!state) {
+    return {
+      title: "Plan the hit",
+      copy: "Smoke CT, swing Banana, trade the first contact, then plant B."
+    };
+  }
+
+  const important = [...lastEvents].reverse().find(event => event.kind !== "PhaseChanged");
+  if (state.phase === "ContactDecision") {
+    const trade = state.actions.find(action => action.action === "trade" || action.action === "shoot");
+    return {
+      title: "Contact break",
+      copy: trade && important ? `${eventText(important)} ${trade.label} is available.` : "Choose whether to trade, use utility, plant, or fall back."
+    };
+  }
+
+  if (state.phase === "Debrief") {
+    return null;
+  }
+
+  if (important) {
+    return {
+      title: beatTitle(important.kind),
+      copy: eventText(important)
+    };
+  }
+
+  return {
+    title: "Planning",
+    copy: "Call the opening utility or commit the entry timing."
+  };
+}
+
+function beatTitle(kind) {
+  switch (kind) {
+    case "SmokeBlooms":
+      return "Lane cut";
+    case "FlashPops":
+    case "UnitSuppressed":
+      return "Utility lands";
+    case "MoveStarted":
+    case "TileReached":
+      return "Timing running";
+    case "ContactTriggered":
+    case "ReactionShotFired":
+      return "Contact";
+    case "TradeShotFired":
+    case "ShotHit":
+      return "Fight resolved";
+    case "BombPlanted":
+      return "Bomb planted";
+    default:
+      return "Execute";
+  }
+}
+
+function setPreview(action) {
+  if (isPlaying) {
+    return;
+  }
+
+  previewAction = action;
+  render();
+}
+
+function clearPreview() {
+  previewAction = null;
+  render();
+}
+
+function selectAction(action) {
+  if (isPlaying) {
+    return;
+  }
+
+  selectedAction = action;
+  previewAction = null;
+  render();
+}
+
+function currentUnits() {
+  if (visualUnits.length > 0) {
+    return visualUnits;
+  }
+
+  return state?.units ?? scenario.units.map(unit => ({
+    id: unit.id,
+    team: unit.team,
+    position: unit.spawn,
+    alive: true,
+    actionPoints: unit.actionPoints ?? 6
+  }));
+}
+
+function currentContactEvent() {
+  return [...lastEvents].reverse().find(event => event.kind === "TradeAvailable" || event.kind === "ContactTriggered");
+}
+
+function isImpactEvent(event) {
+  return ["ContactTriggered", "ReactionShotFired", "ShotHit", "UnitDowned", "TradeAvailable"].includes(event.kind);
+}
+
+function actionClass(action) {
+  if (action === "trade" || action === "shoot" || action === "fall_back") {
+    return "contactAction";
+  }
+  if (action === "smoke" || action === "flash") {
+    return "utilityAction";
+  }
+  if (action === "plant") {
+    return "plantAction";
+  }
+  return "";
+}
+
+function phaseLabel(phase) {
+  return phase === "ContactDecision" ? "Contact Decision" : phase;
+}
+
+function findPath(from, to) {
+  if (from === to) {
+    return [];
+  }
+
+  const edges = scenario.board.edges;
+  const neighbors = new Map();
+  for (const node of scenario.board.nodes) {
+    neighbors.set(node.id, []);
+  }
+
+  for (const edge of edges) {
+    neighbors.get(edge.from)?.push(edge.to);
+    if (!edge.oneWay) {
+      neighbors.get(edge.to)?.push(edge.from);
+    }
+  }
+
+  const queue = [from];
+  const previous = new Map([[from, null]]);
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (current === to) {
+      break;
+    }
+    for (const next of neighbors.get(current) ?? []) {
+      if (previous.has(next)) {
+        continue;
+      }
+      previous.set(next, current);
+      queue.push(next);
+    }
+  }
+
+  if (!previous.has(to)) {
+    return [];
+  }
+
+  const path = [];
+  let cursor = to;
+  while (cursor !== from) {
+    path.push(cursor);
+    cursor = previous.get(cursor);
+  }
+  path.reverse();
+  return path;
+}
+
+function pointFor(id) {
+  return NODE_POINTS[id] ?? null;
+}
+
+function place(element, point) {
+  element.style.left = `${point.x}%`;
+  element.style.top = `${point.y}%`;
+}
+
+function marker(className, point) {
+  const item = document.createElement("div");
+  item.className = className;
+  place(item, point);
+  return item;
+}
+
+function offsetFor(index) {
+  const offsets = [
+    { x: -1.9, y: -4.6 },
+    { x: 2.1, y: -4.1 },
+    { x: -2.0, y: 4.4 },
+    { x: 2.2, y: 4.6 }
+  ];
+  return offsets[index % offsets.length];
+}
+
+function shortUnitLabel(id) {
+  const labels = {
+    t_entry: "Entry",
+    t_support: "Support",
+    t_igl: "IGL",
+    ct_anchor: "Anchor",
+    ct_site: "Site",
+    ct_rotator: "Rotator"
+  };
+  return labels[id] ?? id.replaceAll("_", " ");
+}
+
+function labelNode(id) {
+  if (!id) {
+    return "";
+  }
+  const labels = {
+    banana_lower: "Lower Banana",
+    banana_logs: "Logs",
+    banana_car: "Car",
+    banana_entry: "Banana Entry",
+    b_site: "B Site",
+    coffins: "Coffins",
+    first_oranges: "First Oranges",
+    ct_spawn: "CT",
+    ct_smoke: "CT Smoke"
+  };
+  return labels[id] ?? id.replaceAll("_", " ");
+}
+
+function labelTarget(id) {
+  if (scenario.units.some(unit => unit.id === id)) {
+    return shortUnitLabel(id);
+  }
+  return labelNode(id);
+}
+
+function eventText(event) {
+  switch (event.kind) {
+    case "SmokeBlooms":
+      return `${shortUnitLabel(event.actor)} smokes ${labelNode(event.target)}.`;
+    case "FlashPops":
+      return `${shortUnitLabel(event.actor)} flashes ${labelNode(event.target)}.`;
+    case "UnitSuppressed":
+      return `${shortUnitLabel(event.target)} is flashed off ${labelNode(event.node)}.`;
+    case "MoveStarted":
+      return `${shortUnitLabel(event.actor)} starts ${labelTarget(event.target)}.`;
+    case "TileReached":
+      return `${shortUnitLabel(event.actor)} reaches ${labelNode(event.node)}.`;
+    case "ContactTriggered":
+      return `${shortUnitLabel(event.actor)} crosses ${shortUnitLabel(event.target)}'s lane.`;
+    case "ReactionShotFired":
+      return `${shortUnitLabel(event.actor)} reacts on ${shortUnitLabel(event.target)}.`;
+    case "ShotHit":
+      return `${shortUnitLabel(event.actor)} hits ${shortUnitLabel(event.target)}.`;
+    case "UnitDowned":
+      return `${shortUnitLabel(event.actor)} is down.`;
+    case "TradeAvailable":
+      return `${shortUnitLabel(event.actor)} can trade ${shortUnitLabel(event.target)}.`;
+    case "TradeShotFired":
+      return `${shortUnitLabel(event.actor)} fires on ${shortUnitLabel(event.target)}.`;
+    case "BombPlanted":
+      return `${shortUnitLabel(event.actor)} plants at ${labelNode(event.target)}.`;
+    case "RoundEnded":
+      return "Bomb planted. T side succeeds.";
+    case "PhaseChanged":
+      return event.message;
+    default:
+      return event.message;
+  }
+}
+
+function svg(name, className) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+  element.setAttribute("class", className);
+  if (className === "overlaySvg") {
+    element.setAttribute("viewBox", "0 0 100 100");
+    element.setAttribute("preserveAspectRatio", "none");
+  }
+  return element;
+}
+
+function svgLine(from, to, className) {
+  const line = svg("line", className);
+  line.setAttribute("x1", from.x);
+  line.setAttribute("y1", from.y);
+  line.setAttribute("x2", to.x);
+  line.setAttribute("y2", to.y);
+  return line;
+}
+
+function polyline(points, className) {
+  const line = svg("polyline", className);
+  line.setAttribute("points", points.map(point => `${point.x},${point.y}`).join(" "));
+  return line;
+}
+
+function circle(point, radius, className) {
+  const item = svg("circle", className);
+  item.setAttribute("cx", point.x);
+  item.setAttribute("cy", point.y);
+  item.setAttribute("r", radius);
+  return item;
+}
+
+elements.startBtn.addEventListener("click", () => startSession(false));
+elements.introRecommendedBtn.addEventListener("click", () => startSession(true));
+elements.commitBtn.addEventListener("click", () => {
+  if (selectedAction) {
+    applyAction(selectedAction.key);
+  }
+});
+elements.recommendedBtn.addEventListener("click", applyRecommendedAction);
+elements.retryBtn.addEventListener("click", retry);
+elements.debriefRetryBtn.addEventListener("click", retry);
+
+init().catch(error => {
+  console.error(error);
+  elements.eventList.textContent = error.message;
+});
