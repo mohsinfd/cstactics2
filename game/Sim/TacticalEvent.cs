@@ -17,8 +17,8 @@ public sealed class TacticalEvent
 
 public enum TacticalEventKind
 {
-    MoveStarted,
-    TileReached,
+    TimingStarted,
+    CalloutReached,
     ContactTriggered,
     ReactionShotFired,
     TradeShotFired,
@@ -30,6 +30,7 @@ public enum TacticalEventKind
     FlashPops,
     UnitSuppressed,
     HoldSet,
+    ContactContinued,
     BombPlanted,
     RoundEnded,
     PhaseChanged,

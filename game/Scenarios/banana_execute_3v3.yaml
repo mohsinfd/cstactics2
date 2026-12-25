@@ -1,4 +1,5 @@
-scenario: banana_execute_3v3
+scenario: inferno_banana_execute_v0
+title: "Inferno: Banana Execute"
 map: inferno_banana_b_slice
 
 objective:
@@ -13,61 +14,79 @@ board:
   plant_sites:
     - b_site
   nodes:
-    - id: banana_lower
+    - id: lower_banana
       x: 0
       y: 0
       cover: none
-    - id: banana_logs
+    - id: logs
       x: 1
       y: 0
       cover: logs
-    - id: banana_car
+    - id: car
       x: 2
       y: 0
       cover: car
-    - id: banana_entry
+    - id: sandbags
       x: 3
+      y: 1
+      cover: sandbags
+    - id: banana_entry
+      x: 4
       y: 0
       cover: none
     - id: b_site
-      x: 4
+      x: 5
       y: 0
       cover: site_boxes
     - id: coffins
-      x: 4
+      x: 5
       y: 1
       cover: coffins
-    - id: first_oranges
+    - id: oranges
       x: 5
       y: 0
       cover: oranges
-    - id: ct_spawn
+    - id: ct
       x: 6
       y: 0
       cover: arch
+    - id: ruins
+      x: 7
+      y: 1
+      cover: ruins
   edges:
-    - from: banana_lower
-      to: banana_logs
-    - from: banana_logs
-      to: banana_car
-    - from: banana_car
+    - from: lower_banana
+      to: logs
+    - from: logs
+      to: car
+    - from: car
+      to: sandbags
+    - from: sandbags
       to: banana_entry
     - from: banana_entry
       to: b_site
     - from: b_site
-      to: first_oranges
+      to: oranges
     - from: b_site
       to: coffins
-    - from: first_oranges
-      to: ct_spawn
+    - from: oranges
+      to: ct
+    - from: ct
+      to: ruins
   los:
     - from: coffins
       to: banana_entry
-    - from: banana_car
+    - from: car
       to: coffins
-    - from: first_oranges
+      one_way: true
+    - from: logs
+      to: banana_entry
+    - from: banana_entry
+      to: oranges
+      one_way: true
+    - from: oranges
       to: b_site
-    - from: ct_spawn
+    - from: ct
       to: b_site
       blocked_by: ct_smoke
 
@@ -75,35 +94,35 @@ units:
   - id: t_entry
     team: T
     role: Entry
-    spawn: banana_lower
+    spawn: lower_banana
     loadout: ak_flash
   - id: t_support
     team: T
     role: Support
-    spawn: banana_logs
+    spawn: logs
     loadout: ak_smoke_flash
   - id: t_igl
     team: T
     role: IGL
-    spawn: banana_car
+    spawn: car
     loadout: ak_flash_bomb
 
-  - id: ct_anchor
+  - id: ct_coffins
     team: CT
-    role: B Anchor
+    role: Coffins Hold
     spawn: coffins
     loadout: m4
     behavior: hold_coffins
-  - id: ct_site
+  - id: ct_oranges
     team: CT
-    role: Site Hold
-    spawn: first_oranges
+    role: Site Anchor
+    spawn: oranges
     loadout: m4
-    behavior: hold_first_oranges
+    behavior: hold_oranges
   - id: ct_rotator
     team: CT
     role: Rotator
-    spawn: ct_spawn
+    spawn: ct
     loadout: m4
     behavior: late_rotate
 
@@ -113,29 +132,37 @@ script:
       action: smoke
       target: ct_smoke
       label: Smoke CT
+    - unit: t_support
+      action: flash
+      target: coffins
+      label: Flash Coffins
     - unit: t_entry
       action: move
       target: banana_entry
       label: Swing Banana
     - unit: t_support
-      action: flash
-      target: first_oranges
-      label: Flash Oranges
+      action: hold
+      target: logs
+      label: Hold Logs
     - unit: t_igl
       action: trade
-      target: ct_anchor
+      target: ct_coffins
       label: Trade Coffins
-    - unit: t_igl
-      action: move
-      target: b_site
-      label: Plant Path
-    - unit: t_igl
+    - unit: t_entry
       action: shoot
-      target: ct_site
+      target: ct_oranges
       label: Clear Oranges
-    - unit: t_igl
+    - unit: t_support
+      action: flash
+      target: oranges
+      label: Flash Oranges
+    - unit: t_entry
+      action: continue
+      target: banana_entry
+      label: Continue
+    - unit: t_entry
       action: fall_back
-      target: banana_car
+      target: car
       label: Fall Back Car
     - unit: t_igl
       action: plant
@@ -146,22 +173,22 @@ script:
       action: smoke
       target: ct_smoke
       label: Smoke CT
+    - unit: t_support
+      action: flash
+      target: coffins
+      label: Flash Coffins
     - unit: t_entry
       action: move
       target: banana_entry
       label: Swing Banana
-    - unit: t_support
-      action: flash
-      target: first_oranges
-      label: Flash Oranges
     - unit: t_igl
       action: trade
-      target: ct_anchor
+      target: ct_coffins
       label: Trade Coffins
-    - unit: t_igl
-      action: move
-      target: b_site
-      label: Plant Path
+    - unit: t_entry
+      action: shoot
+      target: ct_oranges
+      label: Clear Oranges
     - unit: t_igl
       action: plant
       target: b_site

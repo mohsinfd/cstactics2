@@ -59,7 +59,8 @@ static void RunPlayLoop(ScenarioDefinition scenario, bool autoRecommended)
     var session = new PlaySession(scenario);
     Console.WriteLine();
     Console.WriteLine(TitleFor(scenario));
-    Console.WriteLine("Break the B hold. Trade first contact. Plant the bomb.");
+    Console.WriteLine("Objective: break the B hold and plant.");
+    Console.WriteLine("Known CT setup: Coffins / Oranges / Rotator.");
     Console.WriteLine();
 
     var guard = 0;
@@ -75,14 +76,14 @@ static void RunPlayLoop(ScenarioDefinition scenario, bool autoRecommended)
 
         for (var index = 0; index < actions.Count; index++)
         {
-            Console.WriteLine($"{index + 1}. {actions[index].Summary}");
+            Console.WriteLine($"{index + 1}. {ActionSummary(actions[index])}");
         }
 
         PlayableAction? chosen;
         if (autoRecommended)
         {
             chosen = session.GetRecommendedAction();
-            Console.WriteLine($"r. Recommended -> {chosen?.Summary}");
+            Console.WriteLine($"r. Recommended -> {ActionSummary(chosen)}");
         }
         else
         {
@@ -143,13 +144,13 @@ static PlayableAction? ReadActionChoice(PlaySession session, IReadOnlyList<Playa
 static void PrintState(PlaySession session)
 {
     var snapshot = session.Snapshot;
-    Console.WriteLine($"== {session.Phase} ==");
+    Console.WriteLine($"== {PhaseLabel(session.Phase.ToString())} ==");
     Console.WriteLine($"Bomb: {(snapshot.BombPlanted ? $"planted at {snapshot.BombSite}" : "not planted")}");
 
     foreach (var unit in snapshot.Units.OrderBy(unit => unit.Team).ThenBy(unit => unit.Id))
     {
         var status = unit.Alive ? "up" : "down";
-        Console.WriteLine($"{unit.Team,-2} {unit.Id,-10} @ {unit.Position,-14} AP {unit.ActionPoints} {status}");
+        Console.WriteLine($"{unit.Team,-2} {DisplayUnit(unit.Id),-14} @ {DisplayNode(unit.Position),-14} {status}");
     }
 
     Console.WriteLine();
@@ -159,11 +160,11 @@ static void PrintEvent(TacticalEvent item)
 {
     if (item.Kind == TacticalEventKind.PhaseChanged)
     {
-        Console.WriteLine($"== {item.Target} ==");
+        Console.WriteLine($"== {PhaseLabel(item.Target)} ==");
         return;
     }
 
-    Console.WriteLine($"{item.Sequence:000} {item.Kind,-18} {item.Message}");
+    Console.WriteLine($"{item.Sequence:000} {item.Kind,-18} {EventText(item)}");
 }
 
 static void PrintDebrief(Debrief debrief)
@@ -177,11 +178,116 @@ static void PrintDebrief(Debrief debrief)
 
 static string TitleFor(ScenarioDefinition scenario)
 {
+    if (!string.IsNullOrWhiteSpace(scenario.Title))
+    {
+        return scenario.Title.ToUpperInvariant();
+    }
+
     var id = scenario.Scenario;
     if (id.StartsWith("banana_execute", StringComparison.OrdinalIgnoreCase))
     {
-        return "BANANA EXECUTE";
+        return "INFERNO: BANANA EXECUTE";
     }
 
     return id.Replace('_', ' ').ToUpperInvariant();
+}
+
+static string EventText(TacticalEvent item)
+{
+    return item.Kind switch
+    {
+        TacticalEventKind.SmokeBlooms => $"{DisplayUnit(item.Actor)} smokes {DisplayNode(item.Target)}.",
+        TacticalEventKind.FlashPops => $"{DisplayUnit(item.Actor)} flashes {DisplayNode(item.Target)}.",
+        TacticalEventKind.UnitSuppressed => $"{DisplayUnit(item.Target)} is flashed off {DisplayNode(item.Node)}.",
+        TacticalEventKind.TimingStarted => $"{DisplayUnit(item.Actor)} starts {StartedOrderLabel(item)}.",
+        TacticalEventKind.CalloutReached => $"{DisplayUnit(item.Actor)} reaches {DisplayNode(item.Node)}.",
+        TacticalEventKind.ContactTriggered => $"{DisplayUnit(item.Actor)} crosses the lane held by {DisplayUnit(item.Target)}.",
+        TacticalEventKind.ReactionShotFired => $"{DisplayUnit(item.Actor)} reacts on {DisplayUnit(item.Target)}.",
+        TacticalEventKind.TradeShotFired => $"{DisplayUnit(item.Actor)} fires on {DisplayUnit(item.Target)}.",
+        TacticalEventKind.ShotHit => $"{DisplayUnit(item.Actor)} hits {DisplayUnit(item.Target)}.",
+        TacticalEventKind.UnitDowned => $"{DisplayUnit(item.Actor)} is down.",
+        TacticalEventKind.TradeAvailable => $"{DisplayUnit(item.Actor)} can trade {DisplayUnit(item.Target)}.",
+        TacticalEventKind.HoldSet => $"{DisplayUnit(item.Actor)} holds {DisplayNode(item.Node)}.",
+        TacticalEventKind.ContactContinued => $"{DisplayUnit(item.Actor)} keeps the hit moving.",
+        TacticalEventKind.BombPlanted => $"{DisplayUnit(item.Actor)} plants at {DisplayNode(item.Target)}.",
+        TacticalEventKind.RoundEnded => item.Target.Equals("T", StringComparison.OrdinalIgnoreCase) ? "T side wins the round." : "CT side holds the site.",
+        _ => item.Message
+    };
+}
+
+static string ActionSummary(PlayableAction? action)
+{
+    if (action == null)
+    {
+        return "none";
+    }
+
+    return $"{DisplayUnit(action.Order.Unit)}: {action.Label} -> {DisplayNodeOrUnit(action.Order.Target)}";
+}
+
+static string PhaseLabel(string phase)
+{
+    return phase switch
+    {
+        "Planning" => "Plan Beat",
+        "Executing" => "Resolve Beat",
+        "ContactDecision" => "Contact Freeze",
+        _ => phase
+    };
+}
+
+static string DisplayUnit(string id)
+{
+    return id switch
+    {
+        "t_entry" => "Entry",
+        "t_support" => "Support",
+        "t_igl" => "IGL",
+        "ct_coffins" => "Coffins Hold",
+        "ct_oranges" => "Site Anchor",
+        "ct_rotator" => "Rotator",
+        _ => id.Replace('_', ' ')
+    };
+}
+
+static string DisplayNodeOrUnit(string id)
+{
+    return id switch
+    {
+        "t_entry" or "t_support" or "t_igl" or "ct_coffins" or "ct_oranges" or "ct_rotator" => DisplayUnit(id),
+        _ => DisplayNode(id)
+    };
+}
+
+static string DisplayNode(string id)
+{
+    return id switch
+    {
+        "lower_banana" => "Lower Banana",
+        "logs" => "Logs",
+        "car" => "Car",
+        "sandbags" => "Sandbags",
+        "banana_entry" => "Banana Entry",
+        "b_site" => "B Site",
+        "coffins" => "Coffins",
+        "oranges" => "Oranges",
+        "ct" => "CT",
+        "ruins" => "Ruins",
+        "ct_smoke" => "CT Smoke",
+        "" => "",
+        _ => id.Replace('_', ' ')
+    };
+}
+
+static string StartedOrderLabel(TacticalEvent item)
+{
+    const string marker = " starts ";
+    var start = item.Message.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+    if (start < 0)
+    {
+        return DisplayNode(item.Target);
+    }
+
+    var label = item.Message[(start + marker.Length)..].TrimEnd('.');
+    return string.IsNullOrWhiteSpace(label) ? DisplayNode(item.Target) : label;
 }

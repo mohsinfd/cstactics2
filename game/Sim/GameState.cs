@@ -40,7 +40,6 @@ internal sealed class UnitState
         Position = definition.Spawn;
         Loadout = definition.Loadout;
         Behavior = definition.Behavior;
-        ActionPoints = definition.ActionPoints ?? 6;
     }
 
     public string Id { get; }
@@ -54,8 +53,6 @@ internal sealed class UnitState
     public string Loadout { get; }
 
     public string Behavior { get; }
-
-    public int ActionPoints { get; set; }
 
     public bool Alive { get; set; } = true;
 

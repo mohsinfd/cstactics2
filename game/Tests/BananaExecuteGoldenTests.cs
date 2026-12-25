@@ -29,23 +29,22 @@ public sealed class BananaExecuteGoldenTests
         AssertMomentOrder(
             result,
             new Moment(TacticalEventKind.SmokeBlooms, "t_support", "ct_smoke"),
-            new Moment(TacticalEventKind.MoveStarted, "t_entry", "banana_entry"),
-            new Moment(TacticalEventKind.ContactTriggered, "t_entry", "ct_anchor"),
-            new Moment(TacticalEventKind.ReactionShotFired, "ct_anchor", "t_entry"),
-            new Moment(TacticalEventKind.UnitDowned, "t_entry", "ct_anchor"),
-            new Moment(TacticalEventKind.TradeAvailable, "t_igl", "ct_anchor"),
-            new Moment(TacticalEventKind.FlashPops, "t_support", "first_oranges"),
-            new Moment(TacticalEventKind.UnitSuppressed, "t_support", "ct_site"),
-            new Moment(TacticalEventKind.TradeShotFired, "t_igl", "ct_anchor"),
-            new Moment(TacticalEventKind.UnitDowned, "ct_anchor", "t_igl"),
+            new Moment(TacticalEventKind.FlashPops, "t_support", "coffins"),
+            new Moment(TacticalEventKind.UnitSuppressed, "t_support", "ct_coffins"),
+            new Moment(TacticalEventKind.TimingStarted, "t_entry", "banana_entry"),
+            new Moment(TacticalEventKind.ContactTriggered, "t_entry", "ct_coffins"),
+            new Moment(TacticalEventKind.TradeShotFired, "t_igl", "ct_coffins"),
+            new Moment(TacticalEventKind.UnitDowned, "ct_coffins", "t_igl"),
+            new Moment(TacticalEventKind.TradeShotFired, "t_entry", "ct_oranges"),
+            new Moment(TacticalEventKind.UnitDowned, "ct_oranges", "t_entry"),
             new Moment(TacticalEventKind.BombPlanted, "t_igl", "b_site"),
             new Moment(TacticalEventKind.RoundEnded, "t_igl", "T"));
 
         var units = result.Units.ToDictionary(unit => unit.Id);
-        Assert.False(units["t_entry"].Alive);
-        Assert.False(units["ct_anchor"].Alive);
+        Assert.True(units["t_entry"].Alive);
+        Assert.False(units["ct_coffins"].Alive);
         Assert.True(units["t_igl"].Alive);
-        Assert.True(units["ct_site"].Alive);
+        Assert.False(units["ct_oranges"].Alive);
     }
 
     [Fact]

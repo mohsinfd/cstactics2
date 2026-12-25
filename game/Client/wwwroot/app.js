@@ -29,36 +29,42 @@ const elements = {
 };
 
 const NODE_POINTS = {
-  banana_lower: { x: 13, y: 58 },
-  banana_logs: { x: 27, y: 57 },
-  banana_car: { x: 39, y: 52 },
-  banana_entry: { x: 51, y: 51 },
-  b_site: { x: 62, y: 55 },
+  lower_banana: { x: 13, y: 58 },
+  logs: { x: 27, y: 57 },
+  car: { x: 39, y: 52 },
+  sandbags: { x: 45, y: 43 },
+  banana_entry: { x: 52, y: 51 },
+  b_site: { x: 63, y: 55 },
   coffins: { x: 66, y: 34 },
-  first_oranges: { x: 74, y: 56 },
-  ct_spawn: { x: 88, y: 49 },
-  ct_smoke: { x: 80, y: 48 }
+  oranges: { x: 74, y: 56 },
+  ct: { x: 84, y: 49 },
+  ruins: { x: 91, y: 39 },
+  ct_smoke: { x: 82, y: 49 }
 };
 
 const ACTION_HINTS = {
   smoke: "Cuts the CT lane before the hit.",
   flash: "Suppresses a holder on that position.",
   move: "Commits timing through the shown path.",
+  hold: "Keeps support ready on this callout.",
   fall_back: "Leaves the fight and gives up pressure.",
   trade: "Takes the immediate fight after contact.",
   shoot: "Clears the visible defender.",
-  plant: "Converts site control into the objective."
+  plant: "Crosses into the site and starts the plant.",
+  continue: "Keeps the execute moving without spending the trade."
 };
 
 const ACTION_OUTCOMES = {
   "Smoke CT": "Rotator sightline blocked",
-  "Swing Banana": "Likely contact: Anchor",
-  "Flash Oranges": "Site player loses reaction",
+  "Flash Coffins": "Coffins reaction weakened",
+  "Swing Banana": "Likely contact: Coffins",
+  "Hold Logs": "Support watches the lane",
   "Trade Coffins": "Answer first contact",
-  "Plant Path": "Cross into B site",
   "Clear Oranges": "Remove site hold",
+  "Flash Oranges": "Site player loses reaction",
   "Fall Back Car": "Give up plant pressure",
-  "Plant B": "Complete objective"
+  "Continue": "Accept the next timing window",
+  "Plant B": "Bomb pressure online"
 };
 
 let scenario = null;
@@ -74,6 +80,7 @@ let beatOverride = null;
 let highlightedUnits = new Set();
 let planQueue = [];
 let activePlanIndex = -1;
+let activeContactEvent = null;
 let audioContext = null;
 const PLAYTEST_LOG_KEY = "tactica2.playtestLog";
 window.__TACTICA2_PLAYTEST_LOG__ = [];
@@ -103,6 +110,7 @@ async function startSession(queuePlan = false) {
   highlightedUnits = new Set();
   planQueue = [];
   activePlanIndex = -1;
+  activeContactEvent = null;
   elements.intro.hidden = true;
   logPlaytest("scenario_started", { scenario: scenario.scenario });
   if (queuePlan) {
@@ -131,6 +139,7 @@ async function retry() {
   highlightedUnits = new Set();
   planQueue = [];
   activePlanIndex = -1;
+  activeContactEvent = null;
   elements.debrief.hidden = true;
   elements.intro.hidden = true;
   logPlaytest("scenario_started", { scenario: scenario.scenario, retry: true });
@@ -139,10 +148,16 @@ async function retry() {
 
 async function applyAction(key, source = "manual") {
   if (isPlaying || !state) {
+    playDenySound();
     return;
   }
 
   const action = state.actions.find(item => item.key === key);
+  if (!action) {
+    playDenySound();
+    return;
+  }
+
   logCommittedAction(action, source);
   const beforeUnits = cloneUnits(currentUnits());
   const nextState = await api(`/api/session/${state.sessionId}/action`, {
@@ -396,14 +411,14 @@ function renderUnitList() {
   for (const unit of currentUnits().sort((a, b) => `${a.team}${a.id}`.localeCompare(`${b.team}${b.id}`))) {
     const row = document.createElement("div");
     row.className = "unitRow";
-    row.innerHTML = `<strong>${unit.team} ${shortUnitLabel(unit.id)}</strong><span>${labelNode(unit.position)} / AP ${unit.actionPoints} / ${unit.alive ? "up" : "down"}</span>`;
+    row.innerHTML = `<strong>${unit.team} ${shortUnitLabel(unit.id)}</strong><span>${labelNode(unit.position)} / ${unit.alive ? "alive" : "down"}</span>`;
     elements.unitList.appendChild(row);
   }
 }
 
 function renderContactPanel() {
   const contact = currentContactEvent();
-  const legalContactActions = (state?.actions ?? []).filter(action => ["trade", "shoot", "fall_back", "plant"].includes(action.action));
+  const legalContactActions = (state?.actions ?? []).filter(action => contactActionVisible(action, contact));
 
   elements.contactPanel.classList.toggle("active", Boolean(contact) || state?.phase === "ContactDecision");
   elements.contactTitle.textContent = contact ? `${shortUnitLabel(contact.actor)} / ${shortUnitLabel(contact.target)}` : "No contact";
@@ -415,7 +430,7 @@ function renderContactPanel() {
       const item = document.createElement("button");
       item.className = "choicePill";
       item.type = "button";
-      item.textContent = action.label;
+      item.textContent = contactChoiceLabel(action);
       item.addEventListener("click", () => selectAction(action));
       elements.contactChoices.appendChild(item);
     }
@@ -480,7 +495,7 @@ function renderActions() {
     return;
   }
 
-  for (const action of state.actions) {
+  for (const action of visibleDeckActions()) {
     const button = document.createElement("button");
     const selected = selectedAction?.key === action.key;
     button.className = `actionButton ${actionClass(action.action)} ${selected ? "selected" : ""}`;
@@ -494,6 +509,28 @@ function renderActions() {
     button.addEventListener("click", () => selectAction(action));
     elements.actions.appendChild(button);
   }
+}
+
+function visibleDeckActions() {
+  const actions = state?.actions ?? [];
+  if (state?.phase !== "ContactDecision") {
+    return actions;
+  }
+
+  const contact = currentContactEvent();
+  return actions.filter(action => contactActionVisible(action, contact));
+}
+
+function contactActionVisible(action, contact) {
+  if (!["trade", "shoot", "flash", "fall_back", "plant", "continue"].includes(action.action)) {
+    return false;
+  }
+
+  if ((action.action === "trade" || action.action === "shoot") && contact?.target) {
+    return sameText(action.target, contact.target);
+  }
+
+  return true;
 }
 
 function renderDebrief() {
@@ -527,6 +564,7 @@ async function playTurn(beforeUnits, nextState) {
 
   for (const event of events) {
     applyVisualEvent(event);
+    rememberContactEvent(event);
     trackSimEvent(event);
     lastEvents = [...lastEvents, event].slice(-6);
     beatOverride = beatForEvent(event);
@@ -541,13 +579,16 @@ async function playTurn(beforeUnits, nextState) {
   highlightedUnits = new Set();
   lastEvents = events;
   isPlaying = false;
+  if (nextState.phase !== "ContactDecision") {
+    activeContactEvent = null;
+  }
   render();
 }
 
 function applyVisualEvent(event) {
   highlightedUnits = new Set([event.actor, event.target].filter(Boolean));
 
-  if (event.kind === "TileReached") {
+  if (event.kind === "CalloutReached") {
     updateVisualUnit(event.actor, unit => {
       unit.position = event.node;
     });
@@ -567,13 +608,14 @@ function applyVisualEvent(event) {
 }
 
 function trackSimEvent(event) {
+  playEventSound(event);
+
   if (event.kind === "ContactTriggered") {
     logPlaytest("contact_triggered", {
       actor: event.actor,
       target: event.target,
       node: event.node
     });
-    playContactSound();
   }
 
   if (event.kind === "RoundEnded") {
@@ -630,7 +672,45 @@ function logPlaytest(name, details = {}) {
   }
 }
 
-function playContactSound() {
+function playEventSound(event) {
+  switch (event.kind) {
+    case "SmokeBlooms":
+      playTone(115, 0.11, "sine", 0.06);
+      break;
+    case "FlashPops":
+      playTone(520, 0.07, "triangle", 0.08);
+      break;
+    case "ContactTriggered":
+      playTone(180, 0.13, "square", 0.12, 90);
+      break;
+    case "ReactionShotFired":
+    case "TradeShotFired":
+      playTone(82, 0.055, "sawtooth", 0.16);
+      break;
+    case "ShotHit":
+    case "UnitDowned":
+      playTone(58, 0.09, "triangle", 0.13);
+      break;
+    case "BombPlanted":
+      playTone(260, 0.16, "sine", 0.09, 190);
+      break;
+    case "RoundEnded":
+      playTone(event.target === "T" ? 420 : 130, 0.22, "triangle", 0.1, event.target === "T" ? 620 : 88);
+      break;
+    default:
+      break;
+  }
+}
+
+function playConfirmSound() {
+  playTone(360, 0.045, "sine", 0.05, 440);
+}
+
+function playDenySound() {
+  playTone(120, 0.07, "square", 0.04, 96);
+}
+
+function playTone(frequency, duration, type = "sine", peak = 0.08, endFrequency = null) {
   try {
     const AudioType = window.AudioContext || window.webkitAudioContext;
     if (!AudioType) {
@@ -641,16 +721,18 @@ function playContactSound() {
     const now = audioContext.currentTime;
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
-    oscillator.type = "square";
-    oscillator.frequency.setValueAtTime(180, now);
-    oscillator.frequency.exponentialRampToValueAtTime(90, now + 0.09);
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, now);
+    if (endFrequency) {
+      oscillator.frequency.exponentialRampToValueAtTime(endFrequency, now + duration);
+    }
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.12, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(peak, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
     oscillator.start(now);
-    oscillator.stop(now + 0.13);
+    oscillator.stop(now + duration + 0.01);
   } catch {
   }
 }
@@ -703,7 +785,7 @@ function eventDelay(event) {
   switch (event.kind) {
     case "PhaseChanged":
       return 180;
-    case "TileReached":
+    case "CalloutReached":
       return 260;
     case "ContactTriggered":
     case "TradeAvailable":
@@ -736,7 +818,8 @@ function suggestedPreviewAction() {
   }
 
   if (state.phase === "ContactDecision") {
-    return state.actions.find(action => ["trade", "shoot", "plant"].includes(action.action)) ?? state.actions[0] ?? null;
+    const actions = visibleDeckActions();
+    return actions.find(action => ["trade", "shoot", "plant"].includes(action.action)) ?? actions[0] ?? null;
   }
 
   return state.actions[0] ?? null;
@@ -755,7 +838,7 @@ function recommendedPlanSteps() {
     return steps;
   }
 
-  return ["Smoke CT", "Swing Banana", "Flash Oranges", "Trade Coffins", "Plant Path", "Plant B"]
+  return ["Smoke CT", "Flash Coffins", "Swing Banana", "Trade Coffins", "Clear Oranges", "Plant B"]
     .map(label => ({ label, status: "queued" }));
 }
 
@@ -774,7 +857,7 @@ function findQueuedAction(step) {
 
 function queueStatusText() {
   if (planQueue.length === 0) {
-    return "No plan queued";
+    return "No orders queued";
   }
 
   const done = planQueue.filter(step => step.status === "done").length;
@@ -849,7 +932,7 @@ function currentBeat() {
   }
 
   return {
-    title: "Planning",
+    title: "Plan Beat",
     copy: "Call the opening utility or commit the entry timing."
   };
 }
@@ -861,8 +944,8 @@ function beatTitle(kind) {
     case "FlashPops":
     case "UnitSuppressed":
       return "Utility lands";
-    case "MoveStarted":
-    case "TileReached":
+    case "TimingStarted":
+    case "CalloutReached":
       return "Timing running";
     case "ContactTriggered":
     case "ReactionShotFired":
@@ -870,6 +953,8 @@ function beatTitle(kind) {
     case "TradeShotFired":
     case "ShotHit":
       return "Fight resolved";
+    case "ContactContinued":
+      return "Timing continues";
     case "BombPlanted":
       return "Bomb planted";
     default:
@@ -910,13 +995,18 @@ function currentUnits() {
     id: unit.id,
     team: unit.team,
     position: unit.spawn,
-    alive: true,
-    actionPoints: unit.actionPoints ?? 6
+    alive: true
   }));
 }
 
 function currentContactEvent() {
-  return [...lastEvents].reverse().find(event => event.kind === "TradeAvailable" || event.kind === "ContactTriggered");
+  return [...lastEvents].reverse().find(event => event.kind === "TradeAvailable" || event.kind === "ContactTriggered") ?? activeContactEvent;
+}
+
+function rememberContactEvent(event) {
+  if (event.kind === "TradeAvailable" || event.kind === "ContactTriggered") {
+    activeContactEvent = event;
+  }
 }
 
 function contactRoles(event) {
@@ -948,7 +1038,7 @@ function isImpactEvent(event) {
 }
 
 function actionClass(action) {
-  if (action === "trade" || action === "shoot" || action === "fall_back") {
+  if (action === "trade" || action === "shoot" || action === "fall_back" || action === "continue") {
     return "contactAction";
   }
   if (action === "smoke" || action === "flash") {
@@ -960,8 +1050,35 @@ function actionClass(action) {
   return "";
 }
 
+function contactChoiceLabel(action) {
+  switch (action.action) {
+    case "trade":
+      return "Take Trade";
+    case "shoot":
+      return action.label;
+    case "fall_back":
+      return action.label;
+    case "flash":
+      return action.label;
+    case "plant":
+      return "Continue to Plant";
+    case "continue":
+      return "Continue";
+    default:
+      return action.label;
+  }
+}
+
 function phaseLabel(phase) {
-  return phase === "ContactDecision" ? "Contact Decision" : phase;
+  if (phase === "Planning") {
+    return "Plan Beat";
+  }
+
+  if (phase === "Executing") {
+    return "Resolve Beat";
+  }
+
+  return phase === "ContactDecision" ? "Contact Freeze" : phase;
 }
 
 function findPath(from, to) {
@@ -1043,8 +1160,8 @@ function shortUnitLabel(id) {
     t_entry: "Entry",
     t_support: "Support",
     t_igl: "IGL",
-    ct_anchor: "Anchor",
-    ct_site: "Site",
+    ct_coffins: "Coffins Hold",
+    ct_oranges: "Site Anchor",
     ct_rotator: "Rotator"
   };
   return labels[id] ?? id.replaceAll("_", " ");
@@ -1055,14 +1172,16 @@ function labelNode(id) {
     return "";
   }
   const labels = {
-    banana_lower: "Lower Banana",
-    banana_logs: "Logs",
-    banana_car: "Car",
+    lower_banana: "Lower Banana",
+    logs: "Logs",
+    car: "Car",
+    sandbags: "Sandbags",
     banana_entry: "Banana Entry",
     b_site: "B Site",
     coffins: "Coffins",
-    first_oranges: "First Oranges",
-    ct_spawn: "CT",
+    oranges: "Oranges",
+    ct: "CT",
+    ruins: "Ruins",
     ct_smoke: "CT Smoke"
   };
   return labels[id] ?? id.replaceAll("_", " ");
@@ -1073,6 +1192,11 @@ function labelTarget(id) {
     return shortUnitLabel(id);
   }
   return labelNode(id);
+}
+
+function startedOrderLabel(event) {
+  const match = String(event.message ?? "").match(/starts (.+)\.$/i);
+  return match?.[1] ?? labelTarget(event.target);
 }
 
 function sameText(left, right) {
@@ -1087,12 +1211,12 @@ function eventText(event) {
       return `${shortUnitLabel(event.actor)} flashes ${labelNode(event.target)}.`;
     case "UnitSuppressed":
       return `${shortUnitLabel(event.target)} is flashed off ${labelNode(event.node)}.`;
-    case "MoveStarted":
-      return `${shortUnitLabel(event.actor)} starts ${labelTarget(event.target)}.`;
-    case "TileReached":
+    case "TimingStarted":
+      return `${shortUnitLabel(event.actor)} starts ${startedOrderLabel(event)}.`;
+    case "CalloutReached":
       return `${shortUnitLabel(event.actor)} reaches ${labelNode(event.node)}.`;
     case "ContactTriggered":
-      return `${shortUnitLabel(event.actor)} crosses ${shortUnitLabel(event.target)}'s lane.`;
+      return `${shortUnitLabel(event.actor)} crosses the lane held by ${shortUnitLabel(event.target)}.`;
     case "ReactionShotFired":
       return `${shortUnitLabel(event.actor)} reacts on ${shortUnitLabel(event.target)}.`;
     case "ShotHit":
@@ -1106,7 +1230,9 @@ function eventText(event) {
     case "BombPlanted":
       return `${shortUnitLabel(event.actor)} plants at ${labelNode(event.target)}.`;
     case "RoundEnded":
-      return "Bomb planted. T side succeeds.";
+      return event.target === "T" ? "T side wins the round." : "CT side holds the site.";
+    case "ContactContinued":
+      return `${shortUnitLabel(event.actor)} keeps the hit moving.`;
     case "PhaseChanged":
       return event.message;
     default:
@@ -1160,6 +1286,20 @@ elements.recommendedBtn.addEventListener("click", () => queueRecommendedPlan("hu
 elements.clearPlanBtn.addEventListener("click", clearPlanQueue);
 elements.retryBtn.addEventListener("click", retry);
 elements.debriefRetryBtn.addEventListener("click", retry);
+
+document.addEventListener("pointerdown", event => {
+  const button = event.target.closest("button");
+  if (!button) {
+    return;
+  }
+
+  if (button.disabled) {
+    playDenySound();
+    return;
+  }
+
+  playConfirmSound();
+});
 
 init().catch(error => {
   console.error(error);

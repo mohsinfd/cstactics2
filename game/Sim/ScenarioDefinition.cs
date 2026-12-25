@@ -6,6 +6,8 @@ public sealed class ScenarioDefinition
 {
     public string Scenario { get; set; } = "";
 
+    public string Title { get; set; } = "";
+
     public string Map { get; set; } = "";
 
     public ObjectiveDefinition Objective { get; set; } = new();
@@ -64,6 +66,8 @@ public sealed class LosLine
     public string To { get; set; } = "";
 
     public string BlockedBy { get; set; } = "";
+
+    public bool OneWay { get; set; }
 }
 
 public sealed class UnitDefinition
@@ -79,8 +83,6 @@ public sealed class UnitDefinition
     public string Loadout { get; set; } = "";
 
     public string Behavior { get; set; } = "";
-
-    public int? ActionPoints { get; set; }
 }
 
 public sealed class ScriptDefinition

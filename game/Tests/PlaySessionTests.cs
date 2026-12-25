@@ -13,21 +13,37 @@ public sealed class PlaySessionTests
 
         Assert.Equal(PlayPhase.Planning, session.Phase);
         Assert.Contains("Smoke CT", labels);
+        Assert.Contains("Flash Coffins", labels);
         Assert.Contains("Swing Banana", labels);
-        Assert.Contains("Flash Oranges", labels);
         Assert.DoesNotContain("Trade Coffins", labels);
     }
 
     [Fact]
-    public void EntryDeathFreezesIntoContactDecisionWithTrade()
+    public void BananaSwingFreezesIntoContactDecisionWithTrade()
+    {
+        var session = new PlaySession(TestScenario.LoadBananaExecute());
+
+        Apply(session, "Smoke CT");
+        Apply(session, "Flash Coffins");
+        var turn = Apply(session, "Swing Banana");
+
+        Assert.Equal(PlayPhase.ContactDecision, turn.Phase);
+        Assert.Contains(turn.Events, item => item.Kind == TacticalEventKind.ContactTriggered);
+        Assert.Contains(session.GetLegalActions(), action => action.Label == "Trade Coffins");
+    }
+
+    [Fact]
+    public void UnflashedBananaSwingDownsEntryButKeepsTradeWindow()
     {
         var session = new PlaySession(TestScenario.LoadBananaExecute());
 
         Apply(session, "Smoke CT");
         var turn = Apply(session, "Swing Banana");
+        var entry = session.Snapshot.Units.Single(unit => unit.Id == "t_entry");
 
         Assert.Equal(PlayPhase.ContactDecision, turn.Phase);
-        Assert.Contains(turn.Events, item => item.Kind == TacticalEventKind.ContactTriggered);
+        Assert.False(entry.Alive);
+        Assert.Contains(turn.Events, item => item.Kind == TacticalEventKind.ReactionShotFired);
         Assert.Contains(turn.Events, item => item.Kind == TacticalEventKind.TradeAvailable);
         Assert.Contains(session.GetLegalActions(), action => action.Label == "Trade Coffins");
     }

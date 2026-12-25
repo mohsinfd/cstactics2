@@ -108,7 +108,7 @@ public static class ScenarioValidator
     {
         var action = order.Action.Trim().ToLowerInvariant();
 
-        if (action is "move" or "plant" or "fall_back")
+        if (action is "move" or "plant" or "fall_back" or "continue")
         {
             RequireNode(order.Target, nodeIds, errors, $"Target for '{OrderName(order)}'");
             return;

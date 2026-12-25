@@ -107,7 +107,8 @@ internal sealed class BoardRuntime
         {
             var direct = line.From.Equals(from, StringComparison.OrdinalIgnoreCase)
                 && line.To.Equals(to, StringComparison.OrdinalIgnoreCase);
-            var reverse = line.From.Equals(to, StringComparison.OrdinalIgnoreCase)
+            var reverse = !line.OneWay
+                && line.From.Equals(to, StringComparison.OrdinalIgnoreCase)
                 && line.To.Equals(from, StringComparison.OrdinalIgnoreCase);
 
             if (!direct && !reverse)

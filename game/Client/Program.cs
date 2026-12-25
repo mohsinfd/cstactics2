@@ -20,6 +20,7 @@ app.UseStaticFiles();
 app.MapGet("/api/scenario", () => Results.Ok(new
 {
     scenario.Scenario,
+    scenario.Title,
     scenario.Map,
     scenario.Objective,
     scenario.Board,

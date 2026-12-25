@@ -1,24 +1,38 @@
-# Tactica2
+# CS2 Tactical Execute
 
-Scenario-first CS tactics prototype.
+Turn-based Counter-Strike execute gameplay: call the strat, throw utility, swing
+the held angle, freeze on contact, trade, plant, retry.
 
-This repo starts with the headless tactical foundation: authored scenarios,
-deterministic simulation, event logs, validator tooling, and golden replay tests.
-Unity should consume the sim event log later through a presentation director; the
-sim itself has no Unity dependency.
+This branch keeps the existing local .NET/browser harness, but the gameplay layer
+has been reframed around CS tactical beats instead of AP, tiles, or a generic
+tactics board. The intended production target remains a CS2 Workshop experience
+using CS2 map identity, utility language, weapon pressure, bombsites, and sounds.
 
 ## Current Slice
 
-- Scenario: `banana_execute_3v3`
-- Core loop: queue a small execute, run timing, contact freeze, reaction shot, trade, flash, plant, debrief
-- Local visual slice: authored Banana/B-site board image with unit miniatures, Plan Queue, select-and-commit action previews, event playback, premium contact beat, contact lane, and debrief
-- Playtest log: open the browser console and run `window.__TACTICA2_GET_PLAYTEST_LOG__()`
-- Status and next milestones: [MILESTONES.md](MILESTONES.md)
-- Projects:
-  - `game/Sim`: pure C# tactical sim and scenario loader
-  - `game/Client`: local browser prototype backed by the sim
-  - `game/Tools`: scenario validator, replay dumper, and terminal play loop
-  - `game/Tests`: golden tests for authored scenarios
+- Scenario: `inferno_banana_execute_v0`
+- Map space: Inferno Banana/B slice
+- Player side: T only, 3 Ts vs 3 scripted CTs
+- Loop: Briefing -> Plan Beat -> Resolve Beat -> Contact Freeze -> Trade/Clear/Plant -> Debrief -> Retry
+- Hero moment: crossing Coffins creates a contact freeze with Take Trade, Flash, Fall Back, Continue, or plant pressure depending on the state
+- Recommended Execute: `Smoke CT -> Flash Coffins -> Swing Banana -> Trade Coffins -> Clear Oranges -> Plant B`
+- Failure branch covered: swinging Banana without flashing Coffins drops Entry but keeps the trade window open
+
+## Guardrails
+
+- No visible tile grid.
+- No AP in player-facing output.
+- No XCOM framing.
+- Use named CS callouts as positions.
+- Player-facing actions use CS verbs: `Smoke CT`, `Flash Coffins`, `Swing Banana`, `Trade Coffins`, `Clear Oranges`, `Plant B`.
+- During resolution, planning overlays hide and only timing, route, utility, and contact cues remain.
+
+## Projects
+
+- `game/Sim`: pure C# tactical-beat sim and scenario loader
+- `game/Client`: local browser prototype backed by the sim
+- `game/Tools`: scenario validator, replay dumper, and terminal play loop
+- `game/Tests`: golden and play-session tests for Banana Execute
 
 ## Commands
 

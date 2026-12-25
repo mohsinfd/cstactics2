@@ -22,7 +22,7 @@ public sealed class PlaySession
         _scenario = scenario;
         _runtime = new TacticalRuntime(scenario);
         Phase = PlayPhase.Planning;
-        _runtime.AddEvent(TacticalEventKind.PhaseChanged, "", "Planning", "", "Planning phase.");
+        _runtime.AddEvent(TacticalEventKind.PhaseChanged, "", "Planning", "", "Plan Beat.");
     }
 
     public PlayPhase Phase { get; private set; }
@@ -77,6 +77,11 @@ public sealed class PlaySession
             _usedActionKeys.Add(ActionKey(action.Order));
         }
 
+        if (ClearsPendingContact(action.Order))
+        {
+            _pendingContact = null;
+        }
+
         UpdatePendingContact(newEvents);
         UpdatePhaseAfterAction();
 
@@ -102,7 +107,7 @@ public sealed class PlaySession
         var firstContact = snapshot.Events.FirstOrDefault(item => item.Kind == TacticalEventKind.ContactTriggered);
         if (firstContact != null)
         {
-            lines.Add($"First contact: {DisplayUnit(firstContact.Actor)} crossed {DisplayUnit(firstContact.Target)}'s lane at {DisplayNode(firstContact.Node)}.");
+            lines.Add($"First contact: {DisplayUnit(firstContact.Actor)} crossed the lane held by {DisplayUnit(firstContact.Target)} at {DisplayNode(firstContact.Node)}.");
         }
 
         var trade = snapshot.Events.FirstOrDefault(item => item.Kind == TacticalEventKind.TradeShotFired);
@@ -134,12 +139,12 @@ public sealed class PlaySession
         var action = Normalize(order.Action);
         if (Phase == PlayPhase.Planning)
         {
-            return action is "smoke" or "flash" or "move" or "hold" or "plant";
+            return action is "smoke" or "flash" or "move" or "hold" or "shoot" or "plant";
         }
 
         if (Phase == PlayPhase.ContactDecision)
         {
-            return action is "trade" or "shoot" or "flash" or "fall_back" or "plant";
+            return action is "trade" or "shoot" or "flash" or "fall_back" or "plant" or "continue";
         }
 
         return false;
@@ -188,7 +193,15 @@ public sealed class PlaySession
             return;
         }
 
-        ChangePhase(PlayPhase.Planning, "Planning phase.");
+        Phase = PlayPhase.Planning;
+        if (!GetLegalActions().Any())
+        {
+            _runtime.EndRound("CT", "CT side holds because the execute ran out of playable calls.");
+            ChangePhase(PlayPhase.Debrief, "Debrief phase.");
+            return;
+        }
+
+        ChangePhase(PlayPhase.Planning, "Plan Beat.");
     }
 
     private IEnumerable<TacticalOrder> GetLegalContactActions()
@@ -223,6 +236,12 @@ public sealed class PlaySession
         return value.Trim().ToLowerInvariant();
     }
 
+    private static bool ClearsPendingContact(TacticalOrder order)
+    {
+        var action = Normalize(order.Action);
+        return action is "trade" or "shoot" or "fall_back" or "continue" or "plant";
+    }
+
     private static string DisplayUnit(string id)
     {
         return id switch
@@ -230,8 +249,8 @@ public sealed class PlaySession
             "t_entry" => "Entry",
             "t_support" => "Support",
             "t_igl" => "IGL",
-            "ct_anchor" => "Anchor",
-            "ct_site" => "Site",
+            "ct_coffins" => "Coffins Hold",
+            "ct_oranges" => "Site Anchor",
             "ct_rotator" => "Rotator",
             _ => id.Replace('_', ' ')
         };
@@ -241,14 +260,16 @@ public sealed class PlaySession
     {
         return id switch
         {
-            "banana_lower" => "Lower Banana",
-            "banana_logs" => "Logs",
-            "banana_car" => "Car",
+            "lower_banana" => "Lower Banana",
+            "logs" => "Logs",
+            "car" => "Car",
+            "sandbags" => "Sandbags",
             "banana_entry" => "Banana Entry",
             "b_site" => "B Site",
             "coffins" => "Coffins",
-            "first_oranges" => "First Oranges",
-            "ct_spawn" => "CT",
+            "oranges" => "Oranges",
+            "ct" => "CT",
+            "ruins" => "Ruins",
             "ct_smoke" => "CT Smoke",
             null => "unknown",
             _ => id.Replace('_', ' ')

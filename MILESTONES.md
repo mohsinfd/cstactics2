@@ -1,105 +1,102 @@
-# Tactica2 Milestones
+# CS2 Tactical Execute Milestones
 
 ## Current Status
 
-The repo is at **Milestone 3: First Human Playtest Prep**.
+The repo is now pointed at **V0: Inferno Banana Execute**.
 
-What is done:
+Done in this branch:
 
-- Empty repo was scaffolded into a .NET solution.
-- `game/Sim` contains a Unity-free tactical sim core.
-- `game/Scenarios/banana_execute_3v3.yaml` defines the first authored scenario.
-- `game/Tools` can validate and replay a scenario from the command line.
-- `game/Tools` can run an interactive terminal play loop for Banana Execute.
-- `game/Client` serves a local browser prototype backed by the same sim.
-- `game/Tests` has golden tests for the Banana Execute event sequence.
-- The current replay proves the core product beat:
-  `smoke -> swing -> contact -> reaction kill -> trade available -> flash -> trade -> plant -> round end`.
-- The current play loop exposes legal scenario-specific actions, Planning/Executing/ContactDecision/Debrief phases, recommended-action selection, and a readable debrief.
-- The browser prototype shows an authored Banana/B-site board image, unit miniatures, select-and-commit actions, a small Plan Queue, Run Execute playback, consequence previews, event playback, contact lane freeze, premium CONTACT beat, contact panel, key-beat feed, and debrief.
-- Recommended Plan now queues: `Smoke CT -> Swing Banana -> Flash Oranges -> Trade Coffins -> Plant Path -> Plant B`.
-- Playtest logging is exposed through `window.__TACTICA2_GET_PLAYTEST_LOG__()` and mirrors to browser local storage under `tactica2.playtestLog`.
+- Created the new working branch: `codex/cs2-tactical-execute`.
+- Reauthored the scenario as `inferno_banana_execute_v0`.
+- Added the V0 Inferno callouts: Lower Banana, Logs, Car, Sandbags, Banana Entry, B Site, Coffins, Oranges, CT, Ruins.
+- Replaced player-facing AP/tile language with Plan Beat, Resolve Beat, Contact Freeze, callouts, and order slots.
+- Added one-way authored LOS lanes so held angles behave like CS timing rather than a symmetric board game.
+- Kept CTs scripted: Coffins Hold, Site Anchor, Rotator.
+- Made `Plant B` carry the bomb through the route and resolve contact on the way instead of requiring a hidden movement order.
+- Added `Continue` and `Fall Back Car` contact choices.
+- Added WebAudio cues for UI confirmation, utility, contact, rifle shots, hits, plant, and round result.
+- Updated the browser prototype to use the CS action language and smaller tactical-director overlays.
+- Added tests for the recommended execute and the unflashed Entry death/trade-window branch.
 
-How to see it today:
+## V0 Playable Loop
+
+Goal:
+
+Make one CS player understand and retry the scenario in under five minutes.
+
+Current loop:
+
+1. Briefing: `Inferno: Banana Execute`
+2. Plan Beat: choose or queue CS-labeled orders
+3. Resolve Beat: utility, route, contact, shots, plant timing
+4. Contact Freeze: show the held lane and relevant decisions only
+5. Debrief: success/failure, first contact, trade, bomb state, units down
+6. Retry immediately
+
+## V0 Scope
+
+In:
+
+- 3 Ts vs 3 scripted CTs
+- Smoke CT
+- Flash Coffins
+- Swing Banana
+- Contact Freeze
+- Trade Coffins
+- Clear Oranges
+- Plant B
+- Fall Back Car
+- Retry
+
+Out:
+
+- Full Inferno
+- Real AI
+- Economy
+- Multiplayer
+- Full weapon set
+- Free camera
+- Tile grid
+- Debug overlays
+
+## Verification
+
+Use:
 
 ```powershell
 dotnet test
+dotnet run --project game/Tools -- validate game/Scenarios/banana_execute_3v3.yaml
 dotnet run --project game/Tools -- replay game/Scenarios/banana_execute_3v3.yaml
-dotnet run --project game/Tools -- play game/Scenarios/banana_execute_3v3.yaml
 dotnet run --project game/Client --urls http://localhost:5177
 ```
 
-This is now locally inspectable on this machine at `http://localhost:5177`. It is close to a first controlled friend test, but still needs stronger animation/audio polish and more meaningful failure branches before judging the final game feel.
+Success means:
 
-## Milestone 1: Console Playtest Loop
+- The recommended execute plants.
+- Swinging without flashing Coffins creates a lethal first contact and a trade option.
+- The browser shows no AP/tile language in the primary UI.
+- Contact reveals only the relevant held lane and decisions.
 
-Goal: make Banana Execute playable by one local developer in the terminal.
+## Next Scenarios
 
-Status: **Done**
+Phase 1: Inferno
 
-- Let a player choose from scenario-specific actions instead of always running the recommended plan.
-- Add legal-action generation for each phase.
-- Add explicit phase events for planning, executing, contact decision, and debrief.
-- Print a readable debrief: who died, why, whether the bomb was planted, and what the key mistake/opportunity was.
+- Banana Execute
+- B Retake
+- A Pit Hold
+- Mid to A Split
+- Post-plant B
 
-Exit criteria:
+Phase 2: Mirage
 
-- A developer can play Banana Execute locally without editing YAML.
-- `dotnet test` passes.
-- The recommended plan still passes the golden replay.
+- A Execute
+- B Apps Pop
+- Mid Control
+- A Retake
 
-## Milestone 2: Visual Local Prototype
+Phase 3: Dust2
 
-Goal: make the first visible board that feels like a tactical scenario, not a debug sim.
-
-Status: **Done for this prototype pass**
-
-- Fixed board view for Banana Execute.
-- Simple unit markers for T and CT.
-- Planning overlay: scenario action deck, select-and-commit flow, default/hover previews, current-beat callout, and board state.
-- Execution overlay discipline: hide debug data, play recent sim events as a sequence, and show player-facing events.
-- Contact freeze: show shooter lane, victim, and available trade call in the contact panel.
-- Debrief panel: result, key contact, retry.
-
-Exit criteria:
-
-- One person can understand the scenario without reading the code.
-- The visual prototype consumes sim events rather than duplicating gameplay logic.
-
-## Milestone 3: First Human Playtest
-
-Goal: put **Banana Execute 0.1** in front of friends.
-
-Required:
-
-- Start screen: `BANANA EXECUTE`. **Done**
-- Buttons: `Start`, `Recommended Plan`, `Retry`. **Done**
-- Playable loop: plan, run timing, freeze on contact, trade/plant/fail, debrief. **Done**
-- No debug controls visible by default. **Mostly done**
-- At least one clean local build path: Unity desktop, Unity WebGL, or browser prototype. **Browser prototype done**
-- A short playtest log format for recording confusion, failures, and retries. **Done**
-
-Exit criteria:
-
-- A friend can play without a Discord explanation.
-- The first run takes under 5 minutes.
-- The player can retry immediately after failure.
-- You can capture whether they understood: contact, trade, plant, and why they won/lost.
-
-## Estimated Path To Human Playtest
-
-Fastest practical route from the current repo:
-
-- **Now** for local inspection and iteration.
-- **Not yet** for a meaningful human playtest.
-- **Next** to make the browser playtest shareable beyond localhost.
-- **2-3 weeks** for a more polished Banana Execute 0.1 if we add stronger animations, audio, and playtest logging.
-
-The biggest schedule decision is the client:
-
-- Browser prototype is fastest to share by link.
-- Unity is better for the real production path, but Unity is not installed on this machine yet.
-
-Default recommendation:
-
-Make the browser prototype shareable next, then run the first friend test before expanding to another scenario.
+- Long Take
+- Cat Split
+- B Tunnels Pop
+- A Retake

@@ -40,6 +40,4 @@ public sealed class UnitSnapshot
     public string Position { get; set; } = "";
 
     public bool Alive { get; set; }
-
-    public int ActionPoints { get; set; }
 }

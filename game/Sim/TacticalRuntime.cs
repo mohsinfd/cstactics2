@@ -37,12 +37,6 @@ internal sealed class TacticalRuntime
         }
 
         var action = order.Action.Trim().ToLowerInvariant();
-        var cost = ActionCost(action);
-        if (actor.ActionPoints < cost)
-        {
-            return false;
-        }
-
         return action switch
         {
             "move" or "fall_back" => CanReach(actor, order.Target),
@@ -51,6 +45,7 @@ internal sealed class TacticalRuntime
             "trade" or "shoot" => CanShoot(actor, order.Target),
             "plant" => CanPlant(actor, order.Target),
             "hold" => true,
+            "continue" => true,
             _ => false
         };
     }
@@ -63,8 +58,7 @@ internal sealed class TacticalRuntime
                 Id = unit.Id,
                 Team = unit.Team,
                 Position = unit.Position,
-                Alive = unit.Alive,
-                ActionPoints = unit.ActionPoints
+                Alive = unit.Alive
             })
             .OrderBy(unit => unit.Id, StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -85,6 +79,17 @@ internal sealed class TacticalRuntime
         });
     }
 
+    public void EndRound(string winner, string message)
+    {
+        if (!string.IsNullOrWhiteSpace(State.RoundWinner))
+        {
+            return;
+        }
+
+        State.RoundWinner = winner;
+        AddEvent(TacticalEventKind.RoundEnded, "", winner, "", message);
+    }
+
     private void ExecuteOrderInternal(TacticalOrder order)
     {
         if (!State.Units.TryGetValue(order.Unit, out var actor))
@@ -100,14 +105,6 @@ internal sealed class TacticalRuntime
         }
 
         var action = order.Action.Trim().ToLowerInvariant();
-        var cost = ActionCost(action);
-        if (actor.ActionPoints < cost)
-        {
-            AddEvent(TacticalEventKind.OrderRejected, actor.Id, order.Target, actor.Position, $"{actor.Id} does not have enough AP for {order.LabelOrAction()}.");
-            return;
-        }
-
-        actor.ActionPoints -= cost;
 
         switch (action)
         {
@@ -132,6 +129,9 @@ internal sealed class TacticalRuntime
             case "hold":
                 AddEvent(TacticalEventKind.HoldSet, actor.Id, order.Target, actor.Position, $"{actor.Id} holds.");
                 break;
+            case "continue":
+                AddEvent(TacticalEventKind.ContactContinued, actor.Id, order.Target, actor.Position, $"{actor.Id} continues the execute.");
+                break;
             default:
                 AddEvent(TacticalEventKind.OrderRejected, actor.Id, order.Target, actor.Position, $"Unknown action {order.Action}.");
                 break;
@@ -147,26 +147,9 @@ internal sealed class TacticalRuntime
             return;
         }
 
-        if (actor.ActionPoints < path.Count)
-        {
-            AddEvent(TacticalEventKind.OrderRejected, actor.Id, order.Target, actor.Position, $"{actor.Id} cannot reach {order.Target} this execute.");
-            return;
-        }
+        AddEvent(TacticalEventKind.TimingStarted, actor.Id, order.Target, actor.Position, $"{actor.Id} starts {order.LabelOrAction()}.");
 
-        actor.ActionPoints -= path.Count;
-        AddEvent(TacticalEventKind.MoveStarted, actor.Id, order.Target, actor.Position, $"{actor.Id} starts {order.LabelOrAction()}.");
-
-        foreach (var step in path)
-        {
-            actor.Position = step;
-            AddEvent(TacticalEventKind.TileReached, actor.Id, "", actor.Position, $"{actor.Id} reaches {actor.Position}.");
-            TriggerContacts(actor);
-
-            if (!actor.Alive)
-            {
-                break;
-            }
-        }
+        MoveAlongPath(actor, path);
     }
 
     private void Flash(TacticalOrder order, UnitState actor)
@@ -214,6 +197,18 @@ internal sealed class TacticalRuntime
         if (!CanPlant(actor, order.Target))
         {
             AddEvent(TacticalEventKind.OrderRejected, actor.Id, order.Target, actor.Position, $"{actor.Id} cannot plant at {order.Target}.");
+            return;
+        }
+
+        if (!actor.Position.Equals(order.Target, StringComparison.OrdinalIgnoreCase))
+        {
+            var path = _board.FindPath(actor.Position, order.Target);
+            AddEvent(TacticalEventKind.TimingStarted, actor.Id, order.Target, actor.Position, $"{actor.Id} starts {order.LabelOrAction()}.");
+            MoveAlongPath(actor, path);
+        }
+
+        if (!actor.Alive || !actor.Position.Equals(order.Target, StringComparison.OrdinalIgnoreCase))
+        {
             return;
         }
 
@@ -270,7 +265,7 @@ internal sealed class TacticalRuntime
         }
 
         var path = _board.FindPath(actor.Position, target);
-        return path.Count > 0 && actor.ActionPoints >= path.Count;
+        return path.Count > 0;
     }
 
     private bool CanShoot(UnitState actor, string targetId)
@@ -285,10 +280,13 @@ internal sealed class TacticalRuntime
 
     private bool CanPlant(UnitState actor, string target)
     {
+        var alreadyOnSite = actor.Position.Equals(target, StringComparison.OrdinalIgnoreCase);
+        var canReachSite = _board.FindPath(actor.Position, target).Count > 0;
+
         return _board.IsPlantSite(target)
-            && actor.Position.Equals(target, StringComparison.OrdinalIgnoreCase)
             && actor.Id.Equals(State.BombCarrierId, StringComparison.OrdinalIgnoreCase)
-            && !State.BombPlanted;
+            && !State.BombPlanted
+            && (alreadyOnSite || canReachSite);
     }
 
     private UnitState? FindTradeCandidate(UnitState downed, UnitState defender)
@@ -303,22 +301,43 @@ internal sealed class TacticalRuntime
         AddEvent(TacticalEventKind.ShotHit, shooter.Id, target.Id, shooter.Position, $"{shooter.Id}'s {shotType} shot hits {target.Id}.");
         target.Alive = false;
         AddEvent(TacticalEventKind.UnitDowned, target.Id, shooter.Id, target.Position, $"{target.Id} is down.");
+        UpdateEliminationResult(shooter);
     }
 
-    private static int ActionCost(string action)
+    private void UpdateEliminationResult(UnitState lastShooter)
     {
-        return action switch
+        if (!string.IsNullOrWhiteSpace(State.RoundWinner))
         {
-            "smoke" => 1,
-            "flash" => 1,
-            "trade" => 1,
-            "shoot" => 1,
-            "plant" => 2,
-            "hold" => 0,
-            "move" => 0,
-            "fall_back" => 0,
-            _ => 1
-        };
+            return;
+        }
+
+        if (State.Units.Values.Where(unit => unit.Team.Equals("CT", StringComparison.OrdinalIgnoreCase)).All(unit => !unit.Alive))
+        {
+            State.RoundWinner = "T";
+            AddEvent(TacticalEventKind.RoundEnded, lastShooter.Id, "T", lastShooter.Position, "T side succeeds by eliminating the B hold.");
+            return;
+        }
+
+        if (State.Units.Values.Where(unit => unit.Team.Equals("T", StringComparison.OrdinalIgnoreCase)).All(unit => !unit.Alive))
+        {
+            State.RoundWinner = "CT";
+            AddEvent(TacticalEventKind.RoundEnded, lastShooter.Id, "CT", lastShooter.Position, "CT side holds the site.");
+        }
+    }
+
+    private void MoveAlongPath(UnitState actor, IReadOnlyList<string> path)
+    {
+        foreach (var step in path)
+        {
+            actor.Position = step;
+            AddEvent(TacticalEventKind.CalloutReached, actor.Id, "", actor.Position, $"{actor.Id} reaches {actor.Position}.");
+            TriggerContacts(actor);
+
+            if (!actor.Alive)
+            {
+                break;
+            }
+        }
     }
 
     private static bool IsEnemy(UnitState actor, UnitState other)
