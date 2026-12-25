@@ -1,10 +1,6 @@
-bin/
-obj/
 .vs/
 .vscode/
-*.user
-*.suo
-TestResults/
-coverage/
 *.log
-artifacts/
+*.tmp
+addon/content/csgo_addons/cs2_tactical_execute/maps/*.vmap_c
+addon/game/csgo_addons/cs2_tactical_execute/maps/*.vpk

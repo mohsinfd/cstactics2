@@ -1,0 +1,75 @@
+{
+  "addon": "cs2_tactical_execute",
+  "map": "cte_banana_execute",
+  "controller": {
+    "targetname": "cte_controller",
+    "class": "point_script",
+    "script": "scripts/cte_visual_director.js"
+  },
+  "camera": {
+    "planning": {
+      "targetname": "cte_camera_director_planning",
+      "position": [-640, -1120, 860],
+      "lookAtTarget": "cte_camera_target_site",
+      "lookAt": [120, -40, 88],
+      "fov": 40
+    },
+    "contact": {
+      "targetname": "cte_camera_director_contact",
+      "position": [-500, -760, 650],
+      "lookAtTarget": "cte_camera_target_contact",
+      "lookAt": [30, 110, 86],
+      "fov": 38
+    },
+    "plant": {
+      "targetname": "cte_camera_director_plant",
+      "position": [-420, -540, 610],
+      "lookAtTarget": "cte_camera_target_plant",
+      "lookAt": [220, 280, 80],
+      "fov": 38
+    }
+  },
+  "calloutMarkers": {
+    "cte_marker_lower_banana": [0, -900, 64],
+    "cte_marker_logs": [-140, -660, 64],
+    "cte_marker_car": [150, -570, 64],
+    "cte_marker_sandbags": [70, -300, 64],
+    "cte_marker_banana_entry": [80, -40, 64],
+    "cte_marker_b_site": [220, 280, 64],
+    "cte_marker_coffins": [-120, 320, 64],
+    "cte_marker_oranges": [370, 300, 64],
+    "cte_marker_ct": [280, 610, 64],
+    "cte_marker_ruins": [-70, 610, 64]
+  },
+  "actors": {
+    "t": [
+      { "role": "Entry", "targetname": "cte_actor_entry", "homeMarker": "cte_marker_banana_entry" },
+      { "role": "Support", "targetname": "cte_actor_support", "homeMarker": "cte_marker_car" },
+      { "role": "IGL/Bomb", "targetname": "cte_actor_igl_bomb", "homeMarker": "cte_marker_logs" }
+    ],
+    "ct": [
+      { "role": "Coffins Hold", "targetname": "cte_actor_ct_coffins", "homeMarker": "cte_marker_coffins" },
+      { "role": "Site Anchor", "targetname": "cte_actor_ct_anchor", "homeMarker": "cte_marker_oranges" },
+      { "role": "Rotator", "targetname": "cte_actor_ct_rotator", "homeMarker": "cte_marker_ct" }
+    ]
+  },
+  "visualGroups": {
+    "labels": [
+      "cte_label_lower_banana",
+      "cte_label_logs",
+      "cte_label_car",
+      "cte_label_sandbags",
+      "cte_label_banana_entry",
+      "cte_label_b_site",
+      "cte_label_coffins",
+      "cte_label_oranges",
+      "cte_label_ct",
+      "cte_label_ruins"
+    ],
+    "route": "cte_route_banana",
+    "contactLane": "cte_lane_coffins_banana",
+    "ctLane": "cte_lane_ct_site",
+    "smokeCt": "cte_fx_smoke_ct",
+    "flashCoffins": "cte_fx_flash_coffins"
+  }
+}

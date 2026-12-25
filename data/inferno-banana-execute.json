@@ -1,0 +1,296 @@
+{
+  "id": "inferno_banana_execute_official",
+  "title": "Official Inferno Banana Execute Camera Spike",
+  "map": "de_inferno",
+  "goal": "Use official CS2 Inferno as the visual renderer for a scripted turn-based Banana to B execute.",
+  "mode": "visual_renderer_only",
+  "coordinateStatus": "seeded_from_shipped_overview_annotations_and_camera_nodes",
+  "rules": [
+    "No visible square grid.",
+    "No heatmap or AP bands.",
+    "Use named CS callout nodes as the tactical model.",
+    "Show only the overlay needed for the current beat.",
+    "Treat CS2 as the renderer; external data owns the turn state."
+  ],
+  "cameraPresets": [
+    {
+      "id": "planning",
+      "alias": "cte_plan",
+      "label": "Planning",
+      "intent": "High oblique coach-camera view over Banana into B site.",
+      "specGoto": {
+        "position": [2600, 1725, 1450],
+        "angles": [31, 152, 0],
+        "fov": 46
+      },
+      "captureStatus": "lowered_after_visual_review"
+    },
+    {
+      "id": "contact",
+      "alias": "cte_contact",
+      "label": "Contact",
+      "intent": "Tighter view of Banana Entry crossing the Coffins held lane.",
+      "specGoto": {
+        "position": [1450, 2500, 1050],
+        "angles": [39, 146, 0],
+        "fov": 44
+      },
+      "captureStatus": "lowered_after_visual_review"
+    },
+    {
+      "id": "plant",
+      "alias": "cte_plant",
+      "label": "Plant",
+      "intent": "B site view that keeps CT smoke, Oranges, Coffins, and plant zone readable.",
+      "specGoto": {
+        "position": [900, 1950, 1000],
+        "angles": [39, 121, 0],
+        "fov": 44
+      },
+      "captureStatus": "lowered_after_visual_review"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "lower_banana",
+      "label": "Lower Banana",
+      "pos": [2036, 1915, 140],
+      "cover": "open",
+      "neighbors": ["logs"]
+    },
+    {
+      "id": "logs",
+      "label": "Logs",
+      "pos": [1816, 1616, 224],
+      "cover": "soft_cover",
+      "neighbors": ["lower_banana", "car"]
+    },
+    {
+      "id": "car",
+      "label": "Car",
+      "pos": [1650, 1869, 224],
+      "cover": "hard_cover",
+      "neighbors": ["logs", "sandbags", "banana_entry"]
+    },
+    {
+      "id": "sandbags",
+      "label": "Sandbags",
+      "pos": [2538, 2468, 126],
+      "cover": "hard_cover",
+      "neighbors": ["car", "banana_entry"]
+    },
+    {
+      "id": "banana_entry",
+      "label": "Banana Entry",
+      "pos": [1206, 3162, 192],
+      "cover": "choke",
+      "neighbors": ["car", "sandbags", "b_site"]
+    },
+    {
+      "id": "b_site",
+      "label": "B Site",
+      "pos": [524, 2684, 226],
+      "cover": "plant_zone",
+      "neighbors": ["banana_entry", "coffins", "oranges", "ct"]
+    },
+    {
+      "id": "coffins",
+      "label": "Coffins",
+      "pos": [422, 3048, 224],
+      "cover": "held_angle",
+      "neighbors": ["b_site", "ct"]
+    },
+    {
+      "id": "oranges",
+      "label": "Oranges",
+      "pos": [764, 2703, 200],
+      "cover": "site_anchor",
+      "neighbors": ["b_site", "ct"]
+    },
+    {
+      "id": "ct",
+      "label": "CT",
+      "pos": [290, 1564, 126],
+      "cover": "rotation_lane",
+      "neighbors": ["b_site", "coffins", "oranges", "ruins"]
+    },
+    {
+      "id": "ruins",
+      "label": "Ruins",
+      "pos": [90, 851, 144],
+      "cover": "rotation_lane",
+      "neighbors": ["ct"]
+    }
+  ],
+  "edges": [
+    ["lower_banana", "logs"],
+    ["logs", "car"],
+    ["car", "sandbags"],
+    ["car", "banana_entry"],
+    ["sandbags", "banana_entry"],
+    ["banana_entry", "b_site"],
+    ["b_site", "coffins"],
+    ["b_site", "oranges"],
+    ["b_site", "ct"],
+    ["ct", "ruins"]
+  ],
+  "lanes": [
+    {
+      "id": "coffins_to_banana_entry",
+      "from": "coffins",
+      "to": "banana_entry",
+      "type": "held_angle",
+      "revealedOnBeat": "contact_from_coffins"
+    },
+    {
+      "id": "oranges_to_site",
+      "from": "oranges",
+      "to": "b_site",
+      "type": "site_hold",
+      "revealedOnBeat": "trade_prompt"
+    },
+    {
+      "id": "ct_to_site",
+      "from": "ct",
+      "to": "b_site",
+      "type": "rotate_lane",
+      "blockedBy": "smoke_ct",
+      "revealedOnBeat": "plant_prompt"
+    }
+  ],
+  "actors": [
+    {
+      "id": "t_entry",
+      "team": "T",
+      "label": "T Entry",
+      "homeNode": "lower_banana",
+      "targetNode": "banana_entry",
+      "visualAccent": "cyan"
+    },
+    {
+      "id": "t_support",
+      "team": "T",
+      "label": "T Support",
+      "homeNode": "logs",
+      "targetNode": "car",
+      "visualAccent": "cyan"
+    },
+    {
+      "id": "t_igl_bomb",
+      "team": "T",
+      "label": "T IGL/Bomb",
+      "homeNode": "car",
+      "targetNode": "b_site",
+      "visualAccent": "cyan"
+    },
+    {
+      "id": "ct_coffins_hold",
+      "team": "CT",
+      "label": "CT Coffins Hold",
+      "homeNode": "coffins",
+      "visualAccent": "red"
+    },
+    {
+      "id": "ct_site_anchor",
+      "team": "CT",
+      "label": "CT Site Anchor",
+      "homeNode": "oranges",
+      "visualAccent": "red"
+    },
+    {
+      "id": "ct_rotator",
+      "team": "CT",
+      "label": "CT Rotator",
+      "homeNode": "ct",
+      "visualAccent": "red"
+    }
+  ],
+  "overlays": [
+    {
+      "id": "route_banana_to_b",
+      "kind": "route_arrow",
+      "color": "amber",
+      "nodes": ["lower_banana", "logs", "car", "banana_entry", "b_site"],
+      "visibleInBeats": ["recommended_execute"]
+    },
+    {
+      "id": "coffins_contact_lane",
+      "kind": "held_lane",
+      "color": "red",
+      "lane": "coffins_to_banana_entry",
+      "visibleInBeats": ["contact_from_coffins", "trade_prompt"]
+    },
+    {
+      "id": "smoke_ct",
+      "kind": "utility_marker",
+      "color": "grey",
+      "node": "ct",
+      "visibleInBeats": ["smoke_ct", "plant_prompt"]
+    },
+    {
+      "id": "selected_unit_ring",
+      "kind": "selection_ring",
+      "color": "cyan",
+      "actor": "t_entry",
+      "visibleInBeats": ["start", "recommended_execute"]
+    },
+    {
+      "id": "trade_option",
+      "kind": "decision_marker",
+      "color": "amber",
+      "node": "banana_entry",
+      "visibleInBeats": ["trade_prompt"]
+    }
+  ],
+  "beats": [
+    {
+      "id": "start",
+      "alias": "cte_beat_start",
+      "label": "Start",
+      "camera": "planning",
+      "summary": "Actors are staged at Banana and B. No route or contact lane yet."
+    },
+    {
+      "id": "recommended_execute",
+      "alias": "cte_beat_execute",
+      "label": "Recommended Execute",
+      "camera": "planning",
+      "summary": "Show one clean route arrow from Banana toward B."
+    },
+    {
+      "id": "smoke_ct",
+      "alias": "cte_beat_smoke",
+      "label": "Smoke CT",
+      "camera": "plant",
+      "summary": "CT lane is blocked by a smoke marker, not a large UI panel."
+    },
+    {
+      "id": "contact_from_coffins",
+      "alias": "cte_beat_contact",
+      "label": "Contact From Coffins",
+      "camera": "contact",
+      "summary": "Freeze on the Coffins held lane as Entry crosses Banana Entry."
+    },
+    {
+      "id": "trade_prompt",
+      "alias": "cte_beat_trade",
+      "label": "Trade Prompt",
+      "camera": "contact",
+      "summary": "Show the trade option marker and keep the red held lane visible."
+    },
+    {
+      "id": "plant_prompt",
+      "alias": "cte_beat_plant",
+      "label": "Plant Prompt",
+      "camera": "plant",
+      "summary": "Show the plant beat with CT smoke and site anchors readable."
+    },
+    {
+      "id": "debrief",
+      "alias": "cte_beat_debrief",
+      "label": "Debrief / Retry",
+      "camera": "planning",
+      "summary": "Return to the planning frame for screenshot review or retry."
+    }
+  ]
+}

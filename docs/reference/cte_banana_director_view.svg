@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cdbb91"/>
+      <stop offset="1" stop-color="#7d6a4f"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#877960"/>
+      <stop offset="0.55" stop-color="#6e604b"/>
+      <stop offset="1" stop-color="#55493a"/>
+    </linearGradient>
+    <linearGradient id="wallLit" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c5a976"/>
+      <stop offset="1" stop-color="#7f6144"/>
+    </linearGradient>
+    <linearGradient id="wallDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7a5d43"/>
+      <stop offset="1" stop-color="#3f3329"/>
+    </linearGradient>
+    <linearGradient id="smoke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d8d2c6" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#8a8d8d" stop-opacity="0.32"/>
+    </linearGradient>
+    <pattern id="cobble" width="56" height="32" patternUnits="userSpaceOnUse" patternTransform="skewY(-26) scale(1.1 0.85)">
+      <rect width="56" height="32" fill="none"/>
+      <path d="M0 0H56M0 16H56M0 32H56M0 0V16M28 16V32M56 0V16" stroke="#b19b72" stroke-opacity="0.28" stroke-width="2"/>
+      <path d="M2 2H24V14H2ZM30 18H52V30H30Z" fill="#3b3329" opacity="0.08"/>
+    </pattern>
+    <filter id="softShadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <filter id="glowBlue" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowRed" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrowHead" markerWidth="18" markerHeight="18" refX="14" refY="9" orient="auto">
+      <path d="M2 2L16 9L2 16Z" fill="#e6b24a"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="900" fill="#171916"/>
+  <rect x="0" y="0" width="1400" height="900" fill="url(#sky)" opacity="0.22"/>
+
+  <!-- Background buildings/backdrop -->
+  <polygon points="655,115 984,42 1228,236 888,330" fill="#574735" opacity="0.78"/>
+  <polygon points="684,116 684,250 888,330 888,194" fill="url(#wallDark)" opacity="0.92"/>
+  <polygon points="684,116 984,42 1228,236 888,330" fill="url(#wallLit)" opacity="0.72"/>
+  <polygon points="982,43 982,170 1228,364 1228,236" fill="#5a402f" opacity="0.74"/>
+
+  <!-- Ground planes: Banana corridor into B site -->
+  <polygon id="banana-ground" points="236,783 382,706 601,465 507,404 304,558 166,690" fill="url(#ground)" stroke="#baa16f" stroke-width="4"/>
+  <polygon id="site-ground" points="544,444 840,298 1162,464 855,684" fill="url(#ground)" stroke="#baa16f" stroke-width="4"/>
+  <polygon id="ct-ground" points="855,684 1162,464 1240,550 940,760" fill="#5a4d3d" stroke="#9d875d" stroke-width="3"/>
+  <polygon points="236,783 382,706 601,465 507,404 304,558 166,690" fill="url(#cobble)" opacity="0.72"/>
+  <polygon points="544,444 840,298 1162,464 855,684" fill="url(#cobble)" opacity="0.72"/>
+  <polygon points="855,684 1162,464 1240,550 940,760" fill="url(#cobble)" opacity="0.48"/>
+
+  <!-- Banana wall volumes -->
+  <polygon points="126,674 302,506 302,338 126,506" fill="url(#wallDark)" stroke="#332a23" stroke-width="3"/>
+  <polygon points="302,506 508,350 508,182 302,338" fill="url(#wallLit)" stroke="#6f5336" stroke-width="3"/>
+  <polygon points="126,506 302,338 508,182 330,260" fill="#bd9f66" stroke="#e0c48a" stroke-width="3"/>
+  <polygon points="406,719 632,468 632,306 406,557" fill="#4c3e31" stroke="#302821" stroke-width="3"/>
+  <polygon points="632,468 754,410 754,248 632,306" fill="#91704d" stroke="#634832" stroke-width="3"/>
+  <polygon points="406,557 632,306 754,248 524,394" fill="#b99863" stroke="#dec186" stroke-width="3"/>
+
+  <!-- B-site enclosing walls -->
+  <polygon points="534,421 834,274 834,112 534,260" fill="#49372c" stroke="#30251f" stroke-width="3"/>
+  <polygon points="834,274 1164,442 1164,280 834,112" fill="url(#wallLit)" stroke="#6b4e35" stroke-width="3"/>
+  <polygon points="534,260 834,112 1164,280 834,426" fill="#c3a570" opacity="0.9" stroke="#e1c182" stroke-width="3"/>
+  <polygon points="1164,442 1240,528 1240,370 1164,280" fill="#614332" stroke="#3d2e26" stroke-width="3"/>
+
+  <!-- Tall cover: Coffins/New Box/Oranges/CT -->
+  <g id="cover">
+    <ellipse cx="640" cy="521" rx="100" ry="34" fill="#12110f" opacity="0.32" filter="url(#softShadow)"/>
+    <polygon points="572,416 680,364 760,410 650,468" fill="#b18a57" stroke="#e0b978" stroke-width="3"/>
+    <polygon points="572,416 572,516 650,568 650,468" fill="#4e3b2d" stroke="#2d241e" stroke-width="3"/>
+    <polygon points="650,468 760,410 760,508 650,568" fill="#75523a" stroke="#3d2c23" stroke-width="3"/>
+    <text x="556" y="397" fill="#f5e6c7" font-family="Arial, sans-serif" font-size="25" font-weight="700">Coffins</text>
+
+    <ellipse cx="986" cy="442" rx="100" ry="34" fill="#12110f" opacity="0.3" filter="url(#softShadow)"/>
+    <polygon points="920,342 1028,300 1106,352 996,406" fill="#b57945" stroke="#dda769" stroke-width="3"/>
+    <polygon points="920,342 920,472 996,526 996,406" fill="#5a3b2a" stroke="#2e241e" stroke-width="3"/>
+    <polygon points="996,406 1106,352 1106,480 996,526" fill="#7a5137" stroke="#38291f" stroke-width="3"/>
+    <text x="1000" y="321" fill="#f5e6c7" font-family="Arial, sans-serif" font-size="25" font-weight="700">Oranges</text>
+
+    <ellipse cx="1108" cy="612" rx="118" ry="38" fill="#12110f" opacity="0.3" filter="url(#softShadow)"/>
+    <polygon points="1018,536 1126,488 1214,548 1102,608" fill="#8f7b58" stroke="#cdb179" stroke-width="3"/>
+    <polygon points="1018,536 1018,650 1102,718 1102,608" fill="#45392e" stroke="#2b251f" stroke-width="3"/>
+    <polygon points="1102,608 1214,548 1214,660 1102,718" fill="#65543f" stroke="#352c24" stroke-width="3"/>
+    <text x="1210" y="570" fill="#f5e6c7" font-family="Arial, sans-serif" font-size="25" font-weight="700">CT</text>
+
+    <ellipse cx="431" cy="646" rx="82" ry="28" fill="#12110f" opacity="0.27" filter="url(#softShadow)"/>
+    <polygon points="372,584 460,542 524,586 434,632" fill="#8b6b47" stroke="#c59d63" stroke-width="3"/>
+    <polygon points="372,584 372,658 434,706 434,632" fill="#44362a" stroke="#29221d" stroke-width="3"/>
+    <polygon points="434,632 524,586 524,656 434,706" fill="#634936" stroke="#35291f" stroke-width="3"/>
+    <text x="378" y="560" fill="#f5e6c7" font-family="Arial, sans-serif" font-size="23" font-weight="700">Car / Logs</text>
+  </g>
+
+  <!-- Route and contact language -->
+  <path d="M276 706 C360 650 418 594 486 516 C540 454 596 404 674 376" fill="none" stroke="#e6b24a" stroke-width="12" stroke-linecap="round" opacity="0.9" marker-end="url(#arrowHead)"/>
+  <path d="M684 386 C742 426 800 476 862 540" fill="none" stroke="#e13a31" stroke-width="8" stroke-linecap="round" opacity="0.88"/>
+  <path d="M1100 594 C1010 548 932 494 858 432" fill="none" stroke="#e13a31" stroke-width="5" stroke-linecap="round" opacity="0.45" stroke-dasharray="14 14"/>
+
+  <!-- Smoke and flash markers -->
+  <ellipse cx="1112" cy="592" rx="108" ry="70" fill="url(#smoke)" opacity="0.78"/>
+  <circle cx="690" cy="388" r="42" fill="#fff2a8" opacity="0.22"/>
+  <circle cx="690" cy="388" r="24" fill="#fff7cf" opacity="0.35"/>
+
+  <!-- Actor silhouettes -->
+  <g id="actors" font-family="Arial, sans-serif" font-size="17" font-weight="700">
+    <g filter="url(#glowBlue)">
+      <ellipse cx="286" cy="705" rx="24" ry="10" fill="#020a12" opacity="0.55"/>
+      <circle cx="286" cy="676" r="13" fill="#46c7ff"/>
+      <rect x="275" y="688" width="22" height="42" rx="8" fill="#246b92"/>
+      <text x="250" y="754" fill="#9de7ff">IGL/Bomb</text>
+    </g>
+    <g filter="url(#glowBlue)">
+      <ellipse cx="440" cy="618" rx="24" ry="10" fill="#020a12" opacity="0.55"/>
+      <circle cx="440" cy="589" r="13" fill="#46c7ff"/>
+      <rect x="429" y="601" width="22" height="42" rx="8" fill="#246b92"/>
+      <text x="398" y="668" fill="#9de7ff">Support</text>
+    </g>
+    <g filter="url(#glowBlue)">
+      <ellipse cx="586" cy="484" rx="24" ry="10" fill="#020a12" opacity="0.55"/>
+      <circle cx="586" cy="455" r="13" fill="#46c7ff"/>
+      <rect x="575" y="467" width="22" height="42" rx="8" fill="#246b92"/>
+      <text x="558" y="532" fill="#9de7ff">Entry</text>
+    </g>
+    <g filter="url(#glowRed)">
+      <ellipse cx="704" cy="418" rx="24" ry="10" fill="#120402" opacity="0.6"/>
+      <circle cx="704" cy="388" r="13" fill="#ff4d40"/>
+      <rect x="693" y="400" width="22" height="42" rx="8" fill="#85342c"/>
+      <text x="700" y="466" fill="#ffb1a8">Hold</text>
+    </g>
+    <g filter="url(#glowRed)">
+      <ellipse cx="986" cy="446" rx="24" ry="10" fill="#120402" opacity="0.6"/>
+      <circle cx="986" cy="416" r="13" fill="#ff4d40"/>
+      <rect x="975" y="428" width="22" height="42" rx="8" fill="#85342c"/>
+      <text x="952" y="492" fill="#ffb1a8">Anchor</text>
+    </g>
+    <g filter="url(#glowRed)">
+      <ellipse cx="1102" cy="610" rx="24" ry="10" fill="#120402" opacity="0.6"/>
+      <circle cx="1102" cy="580" r="13" fill="#ff4d40"/>
+      <rect x="1091" y="592" width="22" height="42" rx="8" fill="#85342c"/>
+      <text x="1070" y="658" fill="#ffb1a8">Rotator</text>
+    </g>
+  </g>
+
+  <!-- Callouts -->
+  <text x="170" y="812" fill="#f3ead6" font-family="Arial, sans-serif" font-size="25" font-weight="700">Lower Banana</text>
+  <text x="514" y="410" fill="#f3ead6" font-family="Arial, sans-serif" font-size="24" font-weight="700">Banana Entry</text>
+  <text x="790" y="620" fill="#f3ead6" font-family="Arial, sans-serif" font-size="27" font-weight="700">B Site</text>
+  <text x="113" y="70" fill="#f3ead6" font-family="Arial, sans-serif" font-size="34" font-weight="700">Target Visual: 2.5D Director View</text>
+  <text x="114" y="112" fill="#d9cfb7" font-family="Arial, sans-serif" font-size="19">This is still a mockup, but it shows the intended visual ingredients: perspective, tiling, wall height, cover, actors, smoke, and contact lane.</text>
+  <rect x="104" y="136" width="514" height="58" rx="8" fill="#11130f" opacity="0.55"/>
+  <text x="124" y="171" fill="#f5dfb3" font-family="Arial, sans-serif" font-size="22" font-weight="700">Not acceptable: flat top-down diagram. Acceptable: camera-dressed CS2 scene.</text>
+
+  <!-- Camera framing glyph -->
+  <path d="M90 712 L90 810 L190 810" fill="none" stroke="#f0d89e" stroke-width="6" opacity="0.7"/>
+  <path d="M1310 188 L1310 90 L1210 90" fill="none" stroke="#f0d89e" stroke-width="6" opacity="0.7"/>
+</svg>

@@ -1,0 +1,8 @@
+"AddonInfo"
+{
+    "addonSteamAppID" "730"
+    "addontitle" "CS2 Tactical Execute"
+    "addonversion" "0.0.1"
+    "addonauthor" "Mohsin Dingankar"
+    "addonDescription" "Visual-first 2.5D director view prototype for a turn-based Inferno Banana execute."
+}
